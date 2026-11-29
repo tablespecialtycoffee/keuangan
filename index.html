@@ -184,7 +184,9 @@ table.lines .del{min-height:40px;padding:8px 12px}
       <span class="sep" aria-hidden="true"></span>
       <button data-tab="bon">Bon &amp; hutang</button>
       <button data-tab="omset">Omset</button>
+      <button data-tab="kas">Kas kecil</button>
       <button data-tab="gaji">Gaji</button>
+      <button data-tab="laporan">Laporan</button>
       <span class="sep" aria-hidden="true"></span>
       <button data-tab="karyawan">Karyawan</button>
       <button data-tab="shift">Shift</button>
@@ -310,6 +312,7 @@ table.lines .del{min-height:40px;padding:8px 12px}
           <div class="field" style="margin:0"><label for="bd-total">Total di bon (Rp)</label><input id="bd-total" inputmode="numeric"></div>
         </div>
         <p class="muted" id="bd-diff"></p>
+        <div id="bd-harga"></div>
 
         <h2>Rekening supplier</h2>
         <div class="cols">
@@ -373,6 +376,64 @@ table.lines .del{min-height:40px;padding:8px 12px}
       <div class="field"><label for="om-cat">Catatan</label><input id="om-cat"></div>
       <button class="btn" id="om-save">Simpan omset</button>
       <div class="msg" id="om-msg"></div>
+    </div>
+  </section>
+
+  <!-- KAS KECIL -->
+  <section id="tab-kas" hidden>
+    <h1>Kas kecil</h1>
+    <p class="lede">Uang tunai untuk belanja kecil tanpa bon supplier: es batu, gas, galon, parkir, belanja pasar.</p>
+    <div class="block">
+      <div class="ledger-head"><div class="total"><div class="big" id="ks-saldo">Rp –</div><div class="k">Saldo kas kecil sekarang</div></div>
+        <div><div class="money" id="ks-keluar">Rp –</div><div class="k">Keluar bulan ini</div></div>
+        <div><div class="money" id="ks-isi">Rp –</div><div class="k">Diisi bulan ini</div></div></div>
+      <p class="notice" id="ks-rendah" hidden></p>
+    </div>
+    <div class="block">
+      <h2>Catat pengeluaran</h2>
+      <div class="cols">
+        <div class="field"><label for="ks-tgl">Tanggal</label><input id="ks-tgl" type="date"></div>
+        <div class="field"><label for="ks-jml">Jumlah (Rp)</label><input id="ks-jml" inputmode="numeric" placeholder="25000"></div>
+        <div class="field"><label for="ks-kat">Kategori</label><select id="ks-kat">
+          <option value="BAHAN">Bahan (es batu, susu, buah, dll.)</option><option value="OPERASIONAL">Operasional (gas, galon, sabun, dll.)</option>
+          <option value="TRANSPORT">Transport / parkir / ongkir</option><option value="LAINNYA">Lainnya</option></select></div>
+      </div>
+      <div class="field"><label for="ks-ket">Keterangan</label><input id="ks-ket" placeholder="Contoh: es batu 2 karung"></div>
+      <div class="field"><label for="ks-foto">Foto struk / nota (wajib di atas Rp 50.000)</label><input id="ks-foto" type="file" accept="image/*,application/pdf"></div>
+      <button class="btn" id="ks-save">Simpan pengeluaran</button>
+      <div class="msg" id="ks-msg"></div>
+    </div>
+    <div class="block" id="ks-isi-blok" hidden>
+      <h2>Isi ulang kas kecil (pemilik)</h2>
+      <div class="cols">
+        <div class="field"><label for="ki-tgl">Tanggal</label><input id="ki-tgl" type="date"></div>
+        <div class="field"><label for="ki-jml">Jumlah (Rp)</label><input id="ki-jml" inputmode="numeric" placeholder="500000"></div>
+        <div class="field"><label for="ki-ket">Keterangan</label><input id="ki-ket" placeholder="Isi ulang kas kecil"></div>
+      </div>
+      <button class="btn" id="ki-save">Simpan isi ulang</button>
+      <div class="msg" id="ki-msg"></div>
+    </div>
+    <div class="block">
+      <div class="cols2" style="max-width:420px"><div class="field"><label for="ks-ym">Bulan</label><input id="ks-ym" type="month"></div></div>
+      <div class="table-wrap" id="ks-list"></div>
+    </div>
+  </section>
+
+  <!-- LAPORAN -->
+  <section id="tab-laporan" hidden>
+    <h1>Laporan</h1>
+    <p class="lede">Laba rugi sederhana per bulan: omset dikurangi bon supplier (yang sudah dikonfirmasi), kas kecil, dan gaji. Bon dihitung menurut tanggal bon, bukan tanggal bayar.</p>
+    <div class="cols2" style="max-width:420px"><div class="field"><label for="lp-ym">Bulan</label><input id="lp-ym" type="month"></div></div>
+    <div id="lp-out"></div>
+    <div class="block" style="margin-top:28px">
+      <h2>Riwayat harga barang</h2>
+      <p class="muted">Dari barang di bon yang sudah dicatat. Harga satuan = harga total dibagi jumlah.</p>
+      <div class="cols">
+        <div class="field"><label for="rh-q">Nama barang</label><input id="rh-q" placeholder="Contoh: susu"></div>
+        <div class="field"><label for="rh-sup">Supplier (boleh kosong)</label><input id="rh-sup"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn quiet" id="rh-cari">Cari</button></div>
+      </div>
+      <div class="table-wrap" id="rh-out"></div>
     </div>
   </section>
 
@@ -537,7 +598,7 @@ function prepFile(file, ocr) {
 // ---------- navigasi ----------
 var LOAD = {
   omset: loadOmset, bon: loadBon, karyawan: loadKaryawan,
-  shift: function () { return loadKaryawanOpsi().then(loadShift); }, absensi: loadAbsensi, gaji: loadGaji
+  shift: function () { return loadKaryawanOpsi().then(loadShift); }, absensi: loadAbsensi, gaji: loadGaji, kas: loadKas, laporan: loadLaporan
 };
 function show(tab) {
   var tujuan = tab;
@@ -701,7 +762,27 @@ function bacaBaris() {
       satuan: tr.querySelector('.ln-sat').value, harga_rp: tr.querySelector('.ln-harga').value.replace(/[.\s]/g, '') };
   });
 }
+function kunciBarang(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+function cekHarga() {
+  var lalu = (BD && BD.harga_lalu) || {}, batas = (BD && BD.harga_naik_batas) || 10, pesan = [];
+  document.querySelectorAll('#bd-lines tr').forEach(function (tr) {
+    var nama = tr.querySelector('.ln-nama').value, qty = Number(String(tr.querySelector('.ln-qty').value).replace(',', '.'));
+    var harga = angka(tr.querySelector('.ln-harga').value), sat = tr.querySelector('.ln-sat').value.trim().toUpperCase();
+    var p = lalu[kunciBarang(nama) + '|' + sat], naik = false;
+    if (p && qty > 0 && harga > 0) {
+      var satuan = Math.round(harga / qty), persen = Math.round((satuan - p.harga_satuan) / p.harga_satuan * 1000) / 10;
+      if (persen > batas) {
+        naik = true;
+        pesan.push('<li><b>' + esc(nama) + '</b>: ' + rp(satuan) + '/' + esc(sat || 'satuan') + ', naik ' + persen + '% dari ' + rp(p.harga_satuan) +
+          ' (' + esc(p.supplier) + ', ' + esc(tglPanjang(p.tanggal)) + ')</li>');
+      }
+    }
+    tr.querySelector('.ln-harga').style.outline = naik ? '2px solid var(--due)' : '';
+  });
+  $('#bd-harga').innerHTML = pesan.length ? '<div class="notice" style="margin:8px 0">Harga naik lebih dari ' + batas + '% dibanding pembelian sebelumnya:</div><ul class="muted">' + pesan.join('') + '</ul>' : '';
+}
 function hitungBon() {
+  cekHarga();
   var sum = bacaBaris().reduce(function (s, l) { return s + angka(l.harga_rp); }, 0);
   $('#bd-sum').textContent = rp(sum);
   var tot = angka($('#bd-total').value);
@@ -1024,6 +1105,116 @@ window.gajiDibayar = function (id) {
   if (!confirm('Tandai gaji ini sudah dibayar?')) return;
   call('tandaiGajiDibayar', { gaji_id: id }).then(loadGaji).catch(function (e) { alert(errText(e)); });
 };
+
+// ---------- kas kecil ----------
+var KAT_KAS = { BAHAN: 'Bahan', OPERASIONAL: 'Operasional', TRANSPORT: 'Transport', LAINNYA: 'Lainnya' };
+$('#ks-tgl').value = hariIni(); $('#ki-tgl').value = hariIni(); $('#ks-ym').value = bulanIni();
+$('#ks-ym').onchange = loadKas;
+function loadKas() {
+  $('#ks-isi-blok').hidden = !OWNER();
+  return call('listKasKecil', { bulan: $('#ks-ym').value || bulanIni() }).then(function (r) {
+    $('#ks-saldo').textContent = rp(r.saldo_rp);
+    $('#ks-keluar').textContent = rp(r.keluar_bulan_rp); $('#ks-isi').textContent = rp(r.isi_bulan_rp);
+    $('#ks-rendah').hidden = r.saldo_rp >= 100000;
+    $('#ks-rendah').textContent = r.saldo_rp < 0 ? 'Saldo minus: ada pengeluaran yang belum diisi ulang oleh pemilik.' : 'Saldo kas kecil menipis. Minta pemilik isi ulang.';
+    $('#ks-list').innerHTML = r.items.length ? '<table><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="r">Jumlah</th><th></th></tr>' +
+      r.items.map(function (x) {
+        var batal = x.status === 'BATAL';
+        var aksi = batal ? '<span class="muted" title="' + esc(x.catatan_batal || '') + '">Dibatalkan</span>' :
+          (x.file_url && OWNER() ? '<a class="link" href="' + esc(x.file_url) + '" target="_blank" rel="noopener">Struk</a> ' : (x.file_url ? '<span class="muted">Ada struk</span> ' : '')) +
+          (OWNER() ? '<button class="btn quiet" onclick="batalKas(\'' + esc(x.kas_id) + '\')">Batalkan</button>' : '');
+        return '<tr style="' + (batal ? 'opacity:.5;text-decoration:line-through' : '') + '"><td>' + esc(tglPanjang(x.tanggal)) + '</td><td>' + esc(x.keterangan) +
+          '<div class="muted" style="font-size:13px">oleh ' + esc(x.created_by) + '</div></td><td>' + (x.jenis === 'ISI' ? '<span class="ok">Isi ulang</span>' : esc(KAT_KAS[x.kategori] || x.kategori)) +
+          '</td><td class="r">' + (x.jenis === 'ISI' ? '+' : '−') + rp(x.jumlah_rp) + '</td><td class="r">' + aksi + '</td></tr>';
+      }).join('') + '</table>' : kosong('Belum ada catatan kas kecil bulan ini.');
+  });
+}
+$('#ks-save').onclick = function () {
+  var f = $('#ks-foto').files[0];
+  say('#ks-msg', 'Menyimpan...');
+  prepFile(f).then(function (foto) {
+    return call('catatKasKecil', { tanggal: $('#ks-tgl').value, jumlah_rp: $('#ks-jml').value.replace(/[.\s]/g, ''),
+      kategori: $('#ks-kat').value, keterangan: $('#ks-ket').value, foto: foto });
+  }).then(function (r) {
+    say('#ks-msg', 'Tersimpan. Saldo kas kecil ' + rp(r.saldo_rp) + '.');
+    $('#ks-jml').value = ''; $('#ks-ket').value = ''; $('#ks-foto').value = '';
+    loadKas();
+  }).catch(function (e) { say('#ks-msg', errText(e), true); });
+};
+$('#ki-save').onclick = function () {
+  say('#ki-msg', 'Menyimpan...');
+  call('isiKasKecil', { tanggal: $('#ki-tgl').value, jumlah_rp: $('#ki-jml').value.replace(/[.\s]/g, ''), keterangan: $('#ki-ket').value })
+    .then(function (r) { say('#ki-msg', 'Kas kecil diisi. Saldo ' + rp(r.saldo_rp) + '.'); $('#ki-jml').value = ''; loadKas(); })
+    .catch(function (e) { say('#ki-msg', errText(e), true); });
+};
+window.batalKas = function (id) {
+  var alasan = prompt('Alasan membatalkan catatan ini?');
+  if (!alasan) return;
+  call('batalKasKecil', { kas_id: id, alasan: alasan }).then(loadKas).catch(function (e) { alert(errText(e)); });
+};
+
+// ---------- laporan ----------
+$('#lp-ym').value = bulanIni();
+$('#lp-ym').onchange = loadLaporan;
+function ubah(ini, lalu, biaya) {
+  if (!lalu && !ini) return '<span class="muted">–</span>';
+  if (!lalu) return '<span class="muted">baru</span>';
+  var pct = Math.round((ini - lalu) / Math.abs(lalu) * 1000) / 10;
+  var buruk = biaya ? pct > 0 : pct < 0;
+  return '<span style="color:' + (pct === 0 ? 'var(--soft)' : buruk ? 'var(--due)' : 'var(--bean)') + '">' + (pct > 0 ? '▲ ' : pct < 0 ? '▼ ' : '') + Math.abs(pct) + '%</span>';
+}
+function loadLaporan() {
+  $('#lp-out').innerHTML = '<p class="muted">Menghitung...</p>';
+  return call('laporanBulan', { bulan: $('#lp-ym').value || bulanIni() }).then(function (r) {
+    var a = r.ini, b = r.lalu;
+    var row = function (label, x, y, biaya, kuat) {
+      return '<tr' + (kuat ? ' style="font-weight:700;border-top:2px solid var(--ink)"' : '') + '><td>' + label + '</td><td class="r">' + rp(x) + '</td><td class="r muted">' + rp(y) +
+        '</td><td class="r">' + ubah(x, y, biaya) + '</td></tr>';
+    };
+    var sub = function (label, x, y) { return x || y ? row('<span style="padding-left:14px" class="muted">' + label + '</span>', x, y, true) : ''; };
+    var fc = a.food_cost_persen, fcWarna = fc == null ? 'var(--soft)' : fc > 35 ? 'var(--due)' : fc < 25 ? 'var(--soon)' : 'var(--bean)';
+    var fcKet = fc == null ? 'Belum ada omset bulan ini.' : fc > 35 ? 'Di atas wajar (25–35%). Cek harga bahan, porsi, dan bahan terbuang.' :
+      fc < 25 ? 'Di bawah 25%: cek apakah semua bon bahan sudah dicatat dan dikonfirmasi.' : 'Dalam kisaran wajar kafe (25–35%).';
+    $('#lp-out').innerHTML =
+      '<div class="ledger-head" style="margin:6px 0 18px">' +
+        '<div class="total"><div class="big" style="color:' + (a.laba_rp < 0 ? 'var(--due)' : 'inherit') + '">' + rp(a.laba_rp) + '</div><div class="k">Laba bersih' +
+          (a.margin_persen != null ? ' (' + a.margin_persen + '% dari omset)' : '') + '</div></div>' +
+        '<div><div class="money">' + rp(a.omset_rp) + '</div><div class="k">Omset (' + a.hari_omset + ' hari tercatat)</div></div>' +
+        '<div><div class="money" style="color:' + fcWarna + '">' + (fc == null ? '–' : fc + '%') + '</div><div class="k">Food cost' +
+          (b.food_cost_persen != null ? ' (bulan lalu ' + b.food_cost_persen + '%)' : '') + '</div></div></div>' +
+      '<p class="muted">' + esc(fcKet) + ' Food cost = (bon bahan baku + kas kecil bahan) ÷ omset.</p>' +
+      (a.bon_menunggu ? '<p class="notice">' + a.bon_menunggu + ' bon bulan ini masih menunggu konfirmasi dan belum dihitung.</p>' : '') +
+      '<div class="table-wrap"><table><tr><th></th><th class="r">' + esc(namaBulan(a.bulan)) + '</th><th class="r">' + esc(namaBulan(b.bulan)) + '</th><th class="r">Perubahan</th></tr>' +
+      row('Omset', a.omset_rp, b.omset_rp, false) +
+      row('Bon supplier', a.bon_total_rp, b.bon_total_rp, true) +
+      sub('Bahan baku', a.bon_kategori.BAHAN, b.bon_kategori.BAHAN) + sub('Operasional', a.bon_kategori.OPERASIONAL, b.bon_kategori.OPERASIONAL) +
+      sub('Peralatan', a.bon_kategori.PERALATAN, b.bon_kategori.PERALATAN) + sub('Lainnya', a.bon_kategori.LAINNYA, b.bon_kategori.LAINNYA) +
+      row('Kas kecil', a.kas_total_rp, b.kas_total_rp, true) +
+      sub('Bahan', a.kas_kategori.BAHAN, b.kas_kategori.BAHAN) + sub('Operasional', a.kas_kategori.OPERASIONAL, b.kas_kategori.OPERASIONAL) +
+      sub('Transport', a.kas_kategori.TRANSPORT, b.kas_kategori.TRANSPORT) + sub('Lainnya', a.kas_kategori.LAINNYA, b.kas_kategori.LAINNYA) +
+      row('Gaji', a.gaji_rp, b.gaji_rp, true) +
+      row('Total biaya', a.biaya_total_rp, b.biaya_total_rp, true, true) +
+      row('Laba bersih', a.laba_rp, b.laba_rp, false, true) +
+      '</table></div>' +
+      '<p class="muted" style="margin-top:10px">Belum termasuk biaya yang tidak dicatat di aplikasi (sewa, listrik, dll.) kecuali dicatat sebagai bon Operasional. Gaji dihitung dari tab Gaji untuk periode yang sama.</p>';
+  }).catch(function (e) { $('#lp-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+}
+function namaBulan(ym) {
+  var n = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return n[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
+}
+$('#rh-cari').onclick = function () {
+  $('#rh-out').innerHTML = '<p class="muted">Mencari...</p>';
+  call('riwayatHarga', { q: $('#rh-q').value, supplier: $('#rh-sup').value }).then(function (list) {
+    $('#rh-out').innerHTML = list.length ? '<table><tr><th>Tanggal</th><th>Barang</th><th>Supplier</th><th class="r">Jumlah</th><th class="r">Harga satuan</th></tr>' +
+      list.map(function (x, i) {
+        var prev = list.slice(i + 1).filter(function (y) { return kunciBarang(y.nama) === kunciBarang(x.nama) && y.satuan === x.satuan; })[0];
+        return '<tr><td>' + esc(tglPanjang(x.tanggal)) + '</td><td>' + esc(x.nama) + '</td><td>' + esc(x.supplier) + '</td><td class="r">' + x.qty + ' ' + esc(x.satuan) +
+          '</td><td class="r">' + rp(x.harga_satuan) + (prev ? ' ' + ubah(x.harga_satuan, prev.harga_satuan, true) : '') + '</td></tr>';
+      }).join('') + '</table>' : kosong('Tidak ada barang yang cocok.');
+  }).catch(function (e) { $('#rh-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+};
+$('#rh-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#rh-cari').click(); });
 
 if (PW && !ROLE) { PW = ''; }   // sesi lama tanpa peran: minta masuk ulang
 tampilPeran();
