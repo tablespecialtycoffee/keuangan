@@ -201,13 +201,16 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
   .rail::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;pointer-events:none;
     background:linear-gradient(to right,transparent,var(--sheet))}
 }
+.om-target{margin:0 0 16px;max-width:520px}
+.om-target-row{display:flex;gap:8px}
+.om-target-row input{flex:1;min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="rail">
-    <div class="brand">Table Coffee<small>Buku kas</small></div>
+    <div class="brand"><a href="https://tablespecialtycoffee.github.io/" title="Ke halaman awal" style="color:inherit;text-decoration:none">Table Coffee<small>Buku kas</small></a></div>
     <nav aria-label="Menu">
       <button data-tab="absen" class="on">Absen</button>
       <span class="sep" aria-hidden="true"></span>
@@ -385,6 +388,11 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
 
     <div class="block">
       <div class="cols2" style="max-width:420px"><div class="field"><label for="om-ym">Bulan</label><input id="om-ym" type="month"></div></div>
+      <div id="om-target" class="om-target" hidden>
+        <label for="om-tgt">Target omset per hari (Rp)</label>
+        <div class="om-target-row"><input id="om-tgt" inputmode="numeric" placeholder="3000000"><button class="btn quiet" id="om-tgt-save">Simpan target</button></div>
+        <div class="msg" id="om-tgt-msg"></div>
+      </div>
       <div id="om-sum"></div>
     </div>
 
@@ -1117,19 +1125,31 @@ $('#om-save').onclick = function () {
 function loadOmset() {
   var ym = $('#om-ym').value || bulanIni();
   return call('getOmsetBulan', { ym: ym }).then(function (d) {
+    var t = d.target_harian_rp;
+    $('#om-target').hidden = !OWNER(); $('#om-tgt').value = t || '';
     var html = '<div class="cols" style="margin:6px 0 18px">' +
-      '<div><div class="money">' + rp(d.total) + '</div><div class="muted">Total dari ' + d.jumlah_hari + ' hari</div></div>' +
+      '<div><div class="money">' + rp(d.total) + '</div><div class="muted">Total dari ' + d.jumlah_hari + ' hari' +
+        (t ? '. Target ' + rp(t) + '/hari tercapai ' + d.hari_tercapai + ' hari' : '') + '</div></div>' +
       '<div><div class="money">' + rp(d.tunai) + '</div><div class="muted">Tunai</div></div>' +
       '<div><div class="money">' + rp(d.non_tunai) + '</div><div class="muted">Non-tunai</div></div></div>';
     if (!d.hari.length) { $('#om-sum').innerHTML = html + kosong('Belum ada omset di bulan ini. Impor dari Majoo atau catat manual.'); return; }
     html += '<div class="table-wrap"><table><tr><th>Tanggal</th><th class="r">Total</th><th class="r">Tunai</th><th class="r">Non-tunai</th><th>Catatan</th></tr>';
     d.hari.forEach(function (h) {
-      html += '<tr><td>' + esc(tglPanjang(h.tanggal)) + '</td><td class="r">' + rp(h.total_rp) + '</td><td class="r">' + rp(h.tunai_rp) +
+      var kena = t && h.total_rp >= t;
+      html += '<tr><td>' + esc(tglPanjang(h.tanggal)) + '</td><td class="r">' + rp(h.total_rp) +
+        (t ? '<div style="font-size:13px" class="' + (kena ? 'ok' : 'muted') + '">' + (kena ? 'Tercapai' : Math.round(h.total_rp / t * 100) + '% target') + '</div>' : '') +
+        '</td><td class="r">' + rp(h.tunai_rp) +
         '</td><td class="r">' + rp(h.non_tunai_rp) + '</td><td>' + esc(h.catatan) + '</td></tr>';
     });
     $('#om-sum').innerHTML = html + '</table></div>';
   });
 }
+
+$('#om-tgt-save').onclick = function () {
+  call('simpanTargetOmset', { bulan: $('#om-ym').value || bulanIni(), target_rp: $('#om-tgt').value })
+    .then(function () { say('#om-tgt-msg', 'Target tersimpan. Bulan berikutnya memakai target ini sampai diubah.'); return loadOmset(); })
+    .catch(function (e) { say('#om-tgt-msg', errText(e), true); });
+};
 
 // ---------- impor CSV Majoo ----------
 $('#im-prev').onclick = function () {
