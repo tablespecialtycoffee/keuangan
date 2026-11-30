@@ -1619,7 +1619,11 @@ LOAD.slip = function () { return Promise.resolve(); };
 
 if (PW && !ROLE) { PW = ''; }   // sesi lama tanpa peran: minta masuk ulang
 tampilPeran();
-show('absen');
+// Tautan langsung dari portal, contoh .../keuangan/#kasharian (menu yang belum login diarahkan ke Masuk dulu).
+(function () {
+  var t = (location.hash || '').replace('#', '');
+  show(t && (LOAD[t] || t === 'absen') ? t : 'absen');
+})();
 </script>
 </body>
 </html>
