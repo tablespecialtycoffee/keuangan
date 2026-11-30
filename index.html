@@ -40,8 +40,11 @@ nav button.on{color:var(--ink);background:var(--sheet);box-shadow:inset 3px 0 0 
 nav .sep{height:1px;background:var(--line);margin:10px 12px}
 .who{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--soft)}
 .who .btn{min-height:38px;padding:9px 12px}
-@media (max-width:760px){.who{position:fixed;top:10px;right:12px;flex-direction:row;align-items:center;background:var(--sheet);
-  border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 10px}}
+/* HP: baris tipis selebar layar di atas, tidak menimpa tombol/isi halaman */
+@media (max-width:760px){.who{position:fixed;top:0;left:0;right:0;z-index:20;flex-direction:row;align-items:center;justify-content:space-between;
+  background:var(--sheet);border-bottom:1px solid var(--line);padding:6px 16px;font-size:13px}
+  .who .btn{min-height:32px;padding:6px 12px;font-size:14px}
+  body.masuk main{padding-top:64px}}
 main{padding:36px clamp(16px,4vw,56px) 80px;max-width:1000px;width:100%}
 
 @media (max-width:760px){
@@ -638,6 +641,7 @@ try { PW = sessionStorage.getItem('tc_fin_pw') || ''; ROLE = sessionStorage.getI
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
   $('#who').hidden = !PW;
+  document.body.classList.toggle('masuk', !!PW);
   $('#who-role').textContent = ROLE === 'pemilik' ? 'Masuk sebagai pemilik' : 'Masuk sebagai admin finance';
 }
 var KARYAWAN = [];
