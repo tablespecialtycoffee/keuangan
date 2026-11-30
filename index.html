@@ -652,7 +652,8 @@ var tglPanjang = function (ymd) {
 };
 var PW = '';
 var ROLE = '';
-try { PW = sessionStorage.getItem('tc_fin_pw') || ''; ROLE = sessionStorage.getItem('tc_fin_role') || ''; } catch (e) {}
+// Masuk sekali: tanda masuk (bukan kata sandi) disimpan di HP 180 hari.
+try { PW = localStorage.getItem('tc_fin_tok') || ''; ROLE = localStorage.getItem('tc_fin_role') || ''; sessionStorage.removeItem('tc_fin_pw'); } catch (e) {}
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
   $('#who').hidden = !PW;
@@ -664,6 +665,16 @@ var KARYAWAN = [];
 // Alamat API Apps Script (deployment web app). Dipakai saat halaman dibuka dari GitHub Pages.
 var API_URL = 'https://script.google.com/macros/s/AKfycbx3DGy80wCEwyLe9HDK6v8mfYf-22Tw-TKizB_OwQDLwRRUQ4KztpUgtj_oVuMG-K93/exec';
 function call(action, data) {
+  return callServer(action, data).catch(function (e) {
+    if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) {   // kata sandi diganti / tanda masuk kedaluwarsa
+      PW = ''; ROLE = '';
+      try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (x) {}
+      tampilPeran(); show(show.tujuan || 'bon');
+    }
+    throw e;
+  });
+}
+function callServer(action, data) {
   var payload = Object.assign({ pw: PW }, data || {});
   if (window.google && google.script && google.script.run) {      // dibuka langsung dari Apps Script
     return new Promise(function (ok, fail) {
@@ -774,7 +785,8 @@ $('#lg-btn').onclick = function () {
   PW = $('#lg-pw').value;
   call('login').then(function (r) {
     ROLE = r.role;
-    try { sessionStorage.setItem('tc_fin_pw', PW); sessionStorage.setItem('tc_fin_role', ROLE); } catch (e) {}
+    if (r.tok) PW = r.tok;
+    try { localStorage.setItem('tc_fin_tok', PW); localStorage.setItem('tc_fin_role', ROLE); } catch (e) {}
     tampilPeran();
     $('#lg-pw').value = '';
     show(show.tujuan && show.tujuan !== 'absen' ? show.tujuan : 'bon');
@@ -782,7 +794,7 @@ $('#lg-btn').onclick = function () {
 };
 $('#logout').onclick = function () {
   PW = ''; ROLE = '';
-  try { sessionStorage.removeItem('tc_fin_pw'); sessionStorage.removeItem('tc_fin_role'); } catch (e) {}
+  try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (e) {}
   tampilPeran(); show('absen');
 };
 $('#lg-pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lg-btn').click(); });
