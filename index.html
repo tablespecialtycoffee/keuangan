@@ -10,16 +10,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#EEF1EA; --sheet:#F8FAF6; --ink:#1C2620; --soft:#5E6B62; --bean:#2F6B4F; --bean-ink:#FFFFFF;
-  --roast:#6B4A34; --due:#B3362B; --soon:#C08A1E; --line:#CBD3CA; --focus:#2F6B4F;
+  --paper:#F9F5ED; --sheet:#FFFDF8; --ink:#302C2B; --soft:#6B6460; --bean:#302C2B; --bean-ink:#F9F5ED;
+  --roast:#7A5A43; --roast-ink:#F9F5ED; --due:#B3362B; --soon:#9A6A12; --ok:#2F6B4F; --line:#E2D9CA; --focus:#302C2B;
   --display:'Bricolage Grotesque', 'Segoe UI', sans-serif; --text:'Instrument Sans', 'Segoe UI', sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --paper:#141C17; --sheet:#1B251F; --ink:#E4EBE4; --soft:#9AA89E; --bean:#7DC49F; --bean-ink:#10221A;
-  --roast:#C99A78; --due:#F07B6E; --soon:#E7B95A; --line:#2E3A32; --focus:#7DC49F;}}
+  --paper:#262221; --sheet:#302C2B; --ink:#F9F5ED; --soft:#BDB4A9; --bean:#F9F5ED; --bean-ink:#302C2B;
+  --roast:#D9B48F; --roast-ink:#302C2B; --due:#F08A7E; --soon:#E7B95A; --ok:#8FCFA4; --line:#4A4442; --focus:#F9F5ED;}}
 :root[data-theme="dark"]{
-  --paper:#141C17; --sheet:#1B251F; --ink:#E4EBE4; --soft:#9AA89E; --bean:#7DC49F; --bean-ink:#10221A;
-  --roast:#C99A78; --due:#F07B6E; --soon:#E7B95A; --line:#2E3A32; --focus:#7DC49F;}
+  --paper:#262221; --sheet:#302C2B; --ink:#F9F5ED; --soft:#BDB4A9; --bean:#F9F5ED; --bean-ink:#302C2B;
+  --roast:#D9B48F; --roast-ink:#302C2B; --due:#F08A7E; --soon:#E7B95A; --ok:#8FCFA4; --line:#4A4442; --focus:#F9F5ED;}
 
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -36,7 +36,7 @@ body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--text);-webkit-
 nav{display:flex;flex-direction:column;gap:2px}
 nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--soft);font-weight:500}
 nav button:hover{color:var(--ink);background:var(--sheet)}
-nav button.on{color:var(--ink);background:var(--sheet);box-shadow:inset 3px 0 0 var(--bean)}
+nav button.on{color:var(--bean);background:color-mix(in srgb,var(--bean) 14%,transparent);font-weight:600}
 nav .sep{height:1px;background:var(--line);margin:10px 12px}
 .who{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--soft)}
 .who .btn{min-height:38px;padding:9px 12px}
@@ -55,7 +55,6 @@ main{padding:36px clamp(16px,4vw,56px) 80px;max-width:1000px;width:100%}
   nav{flex-direction:row;overflow-x:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px;width:100%;scrollbar-width:none}
   nav .sep{display:none}
   nav button{white-space:nowrap;padding:10px 12px;font-size:15px}
-  nav button.on{box-shadow:inset 0 -3px 0 var(--bean)}
   main{padding:22px 16px 110px}
 }
 
@@ -90,7 +89,7 @@ input[type=file]{padding:9px;background:transparent;border-style:dashed}
 .link{color:var(--bean);font-weight:500;text-underline-offset:3px}
 
 .msg{margin-top:10px;font-size:15px;min-height:1px}
-.ok{color:var(--bean)} .err{color:var(--due)}
+.ok{color:var(--ok)} .err{color:var(--due)}
 
 /* ---------- tabel ---------- */
 .table-wrap{overflow-x:auto}
@@ -168,7 +167,7 @@ table.lines .del{min-height:40px;padding:8px 12px}
 .pad .fn{font:600 15px/1 var(--text);color:var(--soft)}
 .inout{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .inout .btn{min-height:58px;font-size:17px}
-.inout .btn.out{background:var(--roast);color:#fff}
+.inout .btn.out{background:var(--roast);color:var(--roast-ink)}
 .clock{font:500 15px var(--text);color:var(--soft);margin-bottom:22px}
 .result{margin-top:18px;padding:14px 16px;border-radius:12px;background:var(--sheet);border:1px solid var(--line);font-size:16px}
 .result:empty{display:none}
@@ -194,6 +193,13 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
   body,.slip{background:#fff;color:#000}
   .slip{border:0;padding:0;max-width:none}
   main{padding:0!important;margin:0!important}
+}
+/* tanda bahwa menu bawah di HP bisa digeser */
+.muat-gagal{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 16px;padding:12px 14px;
+  border:1px solid var(--due);border-radius:12px;color:var(--due);font-weight:600}
+@media (max-width:760px){
+  .rail::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;pointer-events:none;
+    background:linear-gradient(to right,transparent,var(--sheet))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -228,11 +234,12 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
   <section id="tab-login" hidden>
     <div class="login">
       <h1>Masuk</h1>
-      <p class="lede">Bagian ini untuk pemilik dan admin finance.</p>
+      <p class="lede" id="lg-tujuan">Bagian ini untuk pemilik dan admin finance.</p>
       <div class="field"><label for="lg-pw">Kata sandi</label>
         <input id="lg-pw" type="password" autocomplete="current-password"></div>
       <button class="btn" id="lg-btn">Masuk</button>
       <div class="msg" id="lg-msg"></div>
+      <p class="muted" style="margin-top:18px">Bukan pemilik atau admin? <a class="link" href="#absen" id="lg-absen">Kembali ke Absen</a></p>
     </div>
   </section>
 
@@ -728,12 +735,33 @@ function show(tab) {
   document.querySelectorAll('main > section').forEach(function (s) { s.hidden = s.id !== 'tab-' + tab; });
   show.tujuan = tujuan;
   window.scrollTo(0, 0);
-  if (tab !== 'login' && tab !== 'absen' && LOAD[tab]) LOAD[tab]().catch(function (e) { alert(errText(e)); });
-  if (tab === 'login') setTimeout(function () { $('#lg-pw').focus(); }, 50);
+  bannerMuat(null);
+  if (tab !== 'login' && tab !== 'absen' && LOAD[tab]) LOAD[tab]().catch(function (e) { bannerMuat(tab, errText(e)); });
+  if (tab === 'login') {
+    var btn = document.querySelector('nav button[data-tab="' + tujuan + '"]');
+    $('#lg-tujuan').textContent = btn && tujuan !== 'login' ? 'Masuk untuk membuka ' + btn.textContent.trim() + '.' : 'Bagian ini untuk pemilik dan admin finance.';
+    setTimeout(function () { $('#lg-pw').focus(); }, 50);
+  }
+  var aktif = document.querySelector('nav button.on');
+  if (aktif && aktif.scrollIntoView) aktif.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+// Galat memuat data: pesan di dalam halaman (bukan dialog), dengan tombol Coba lagi.
+function bannerMuat(tab, pesan) {
+  var lama = document.getElementById('muat-gagal');
+  if (lama) lama.remove();
+  if (!tab) return;
+  var sec = document.getElementById('tab-' + tab), h1 = sec && sec.querySelector('h1');
+  if (!h1) return;
+  var d = document.createElement('div');
+  d.id = 'muat-gagal'; d.className = 'muat-gagal'; d.setAttribute('role', 'alert');
+  d.innerHTML = '<span>Data belum termuat: ' + esc(pesan) + '</span><button class="btn quiet" type="button">Coba lagi</button>';
+  d.querySelector('button').onclick = function () { show(tab); };
+  h1.insertAdjacentElement('afterend', d);
 }
 document.querySelectorAll('nav button').forEach(function (b) {
   b.addEventListener('click', function () { show(b.dataset.tab); });
 });
+$('#lg-absen').onclick = function (e) { e.preventDefault(); show('absen'); };
 $('#lg-btn').onclick = function () {
   PW = $('#lg-pw').value;
   call('login').then(function (r) {
@@ -1346,7 +1374,7 @@ $('#rh-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('
 
 // ==================== v1.4: kas harian, kasbon, slip gaji, anggaran, backup, sinkron stok ====================
 function angkaRp(v) { var s = String(v == null ? '' : v).replace(/[.\s]/g, ''); return /^\d+$/.test(s) ? Number(s) : 0; }
-function warnaSelisih(n) { return n === 0 ? 'var(--bean)' : Math.abs(n) <= 5000 ? 'var(--soon)' : 'var(--due)'; }
+function warnaSelisih(n) { return n === 0 ? 'var(--ok)' : Math.abs(n) <= 5000 ? 'var(--soon)' : 'var(--due)'; }
 function plus(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + rp(Math.abs(n)); }
 
 // ---------- kas harian ----------
@@ -1514,7 +1542,7 @@ function loadAnggaran() {
   $('#ag-form-blok').hidden = !OWNER();
   $('#ag-out').innerHTML = '<p class="muted">Menghitung...</p>';
   return call('getAnggaran', { bulan: $('#ag-ym').value || bulanIni() }).then(function (r) {
-    var warna = { AMAN: 'var(--bean)', HAMPIR: 'var(--soon)', LEWAT: 'var(--due)', TANPA: 'var(--soft)' };
+    var warna = { AMAN: 'var(--ok)', HAMPIR: 'var(--soon)', LEWAT: 'var(--due)', TANPA: 'var(--soft)' };
     var label = { AMAN: 'Aman', HAMPIR: 'Hati-hati', LEWAT: 'Lewat batas', TANPA: 'Belum diatur' };
     r.pos.forEach(function (x) { $('#ag-' + x.pos).value = x.batas_rp || ''; });
     var lewat = r.pos.filter(function (x) { return x.status === 'LEWAT'; }).length;
