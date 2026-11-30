@@ -29,7 +29,7 @@ body{background:var(--paper);color:var(--ink);font:16px/1.5 var(--text);-webkit-
 [hidden]{display:none!important}
 
 /* ---------- kerangka ---------- */
-.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
 .rail{position:sticky;top:0;height:100vh;padding:28px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:28px}
 .brand{font:800 22px/1.05 var(--display);letter-spacing:-.02em}
 .brand small{display:block;font:500 13px/1.4 var(--text);color:var(--soft);letter-spacing:0;margin-top:4px}
@@ -45,7 +45,7 @@ nav .sep{height:1px;background:var(--line);margin:10px 12px}
 main{padding:36px clamp(16px,4vw,56px) 80px;max-width:1000px;width:100%}
 
 @media (max-width:760px){
-  .app{grid-template-columns:1fr}
+  .app{grid-template-columns:minmax(0,1fr)}
   .rail{position:fixed;inset:auto 0 0 0;height:auto;padding:0;border:0;border-top:1px solid var(--line);
     background:var(--sheet);z-index:10;flex-direction:row}
   .brand{display:none}
@@ -172,6 +172,26 @@ table.lines .del{min-height:40px;padding:8px 12px}
 
 .login{max-width:380px}
 
+.pecahan{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0}
+.pecahan .pc{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--soft)}
+.pecahan input{min-height:40px;padding:8px;text-align:right}
+@media (max-width:620px){.pecahan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+details.acc summary{cursor:pointer;color:var(--bean);font-weight:600;margin:6px 0}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:2px}
+.bar span{display:block;height:100%}
+ul.cek{list-style:none;padding:0;margin:0}
+ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
+.slip{max-width:560px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:26px}
+.slip-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.slip .brand-s{font:800 24px/1 var(--display)}
+.slip tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.slip .ttd{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:34px;text-align:center;font-size:14px}
+@media print{
+  .rail,.no-print,nav,.who{display:none!important}
+  body,.slip{background:#fff;color:#000}
+  .slip{border:0;padding:0;max-width:none}
+  main{padding:0!important;margin:0!important}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -184,13 +204,17 @@ table.lines .del{min-height:40px;padding:8px 12px}
       <span class="sep" aria-hidden="true"></span>
       <button data-tab="bon">Bon &amp; hutang</button>
       <button data-tab="omset">Omset</button>
+      <button data-tab="kasharian">Kas harian</button>
       <button data-tab="kas">Kas kecil</button>
       <button data-tab="gaji">Gaji</button>
+      <button data-tab="kasbon">Kasbon</button>
       <button data-tab="laporan">Laporan</button>
+      <button data-tab="anggaran">Anggaran</button>
       <span class="sep" aria-hidden="true"></span>
       <button data-tab="karyawan">Karyawan</button>
       <button data-tab="shift">Shift</button>
       <button data-tab="absensi">Rekap absensi</button>
+      <button data-tab="atur">Backup &amp; sambungan</button>
     </nav>
     <div class="who" id="who" hidden><span id="who-role"></span><button class="btn quiet" id="logout">Keluar</button></div>
   </aside>
@@ -449,6 +473,99 @@ table.lines .del{min-height:40px;padding:8px 12px}
     <div class="table-wrap" id="gj-list" style="margin-top:8px"></div>
   </section>
 
+
+  <!-- KAS HARIAN (rekonsiliasi laci) -->
+  <section id="tab-kasharian" hidden>
+    <h1>Kas harian</h1>
+    <p class="lede">Setiap tutup toko: hitung uang di laci, bandingkan dengan yang seharusnya ada. Seharusnya = kas awal + omset tunai − uang keluar dari laci.</p>
+    <div class="block">
+      <div class="cols">
+        <div class="field"><label for="kh-tgl">Tanggal</label><input id="kh-tgl" type="date"></div>
+        <div class="field"><label for="kh-awal">Kas awal / modal laci (Rp)</label><input id="kh-awal" inputmode="numeric"></div>
+        <div class="field"><label for="kh-tunai">Omset tunai (Rp)</label><input id="kh-tunai" inputmode="numeric"></div>
+      </div>
+      <p class="muted" id="kh-info"></p>
+      <div class="cols">
+        <div class="field"><label for="kh-keluar">Uang keluar dari laci (Rp)</label><input id="kh-keluar" inputmode="numeric" placeholder="0"></div>
+        <div class="field"><label for="kh-fisik">Uang fisik dihitung (Rp)</label><input id="kh-fisik" inputmode="numeric"></div>
+        <div class="field"><label for="kh-setor">Disetor ke bank (Rp)</label><input id="kh-setor" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <details class="acc"><summary>Hitung per pecahan uang (opsional)</summary>
+        <div class="pecahan" id="kh-pecahan"></div>
+        <p class="muted">Jika diisi, uang fisik dihitung otomatis dari pecahan.</p>
+      </details>
+      <div class="ledger-head" style="margin:14px 0">
+        <div><div class="money" id="kh-harus">Rp –</div><div class="k">Seharusnya ada</div></div>
+        <div><div class="money" id="kh-selisih">Rp –</div><div class="k">Selisih (fisik − seharusnya)</div></div>
+        <div><div class="money" id="kh-sisa">Rp –</div><div class="k">Sisa di laci (kas awal besok)</div></div>
+      </div>
+      <div class="field"><label for="kh-cat">Catatan (wajib bila selisih lebih dari Rp 5.000)</label><input id="kh-cat" placeholder="Contoh: kembalian salah Rp 10.000"></div>
+      <button class="btn" id="kh-save">Simpan kas hari ini</button>
+      <div class="msg" id="kh-msg" aria-live="polite"></div>
+    </div>
+    <div class="block">
+      <div class="cols2" style="max-width:420px"><div class="field"><label for="kh-ym">Bulan</label><input id="kh-ym" type="month"></div></div>
+      <div id="kh-sum"></div>
+      <div class="table-wrap" id="kh-list"></div>
+    </div>
+  </section>
+
+  <!-- KASBON -->
+  <section id="tab-kasbon" hidden>
+    <h1>Kasbon karyawan</h1>
+    <p class="lede">Pinjaman karyawan dipotong otomatis dari gaji setiap bulan sesuai cicilan. Potongan baru tercatat saat gaji ditandai dibayar.</p>
+    <div class="block" id="kb-form-blok" hidden>
+      <h2>Kasbon baru (pemilik)</h2>
+      <div class="cols">
+        <div class="field"><label for="kb-kar">Karyawan</label><select id="kb-kar"></select></div>
+        <div class="field"><label for="kb-tgl">Tanggal</label><input id="kb-tgl" type="date"></div>
+        <div class="field"><label for="kb-jml">Jumlah (Rp)</label><input id="kb-jml" inputmode="numeric" placeholder="500000"></div>
+      </div>
+      <div class="cols2">
+        <div class="field"><label for="kb-cicil">Potong per bulan (Rp, kosong = sekaligus)</label><input id="kb-cicil" inputmode="numeric" placeholder="250000"></div>
+        <div class="field"><label for="kb-ket">Keterangan</label><input id="kb-ket" placeholder="Contoh: keperluan keluarga"></div>
+      </div>
+      <button class="btn" id="kb-save">Simpan kasbon</button>
+      <div class="msg" id="kb-msg"></div>
+    </div>
+    <div class="block"><div id="kb-sum"></div><div class="table-wrap" id="kb-list"></div></div>
+  </section>
+
+  <!-- ANGGARAN -->
+  <section id="tab-anggaran" hidden>
+    <h1>Anggaran</h1>
+    <p class="lede">Batas belanja per bulan. Realisasi dihitung dari bon (yang sudah dikonfirmasi), kas kecil, dan gaji. Bulan tanpa anggaran memakai anggaran bulan sebelumnya.</p>
+    <div class="cols2" style="max-width:420px"><div class="field"><label for="ag-ym">Bulan</label><input id="ag-ym" type="month"></div></div>
+    <div id="ag-out"></div>
+    <div class="block" id="ag-form-blok" hidden>
+      <h2>Atur anggaran bulan ini (pemilik)</h2>
+      <div class="cols" id="ag-form"></div>
+      <button class="btn" id="ag-save">Simpan anggaran</button>
+      <div class="msg" id="ag-msg"></div>
+    </div>
+  </section>
+
+  <!-- PENGATURAN: backup & integrasi stok -->
+  <section id="tab-atur" hidden>
+    <h1>Backup &amp; sambungan</h1>
+    <p class="lede">Salinan Spreadsheet keuangan dibuat otomatis setiap malam ke Google Drive (folder Table Coffee Keuangan / Backup, 30 terakhir disimpan).</p>
+    <div class="block" id="at-out"><p class="muted">Memuat...</p></div>
+    <div class="block">
+      <button class="btn" id="at-backup">Backup sekarang</button>
+      <button class="btn quiet" id="at-sinkron">Sinkron bon dari aplikasi stok</button>
+      <div class="msg" id="at-msg" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- SLIP GAJI (dicetak) -->
+  <section id="tab-slip" hidden>
+    <div class="no-print" style="display:flex;gap:10px;margin-bottom:16px">
+      <button class="btn quiet" id="sl-back">Kembali ke Gaji</button>
+      <button class="btn" onclick="window.print()">Cetak / simpan PDF</button>
+    </div>
+    <div class="slip" id="sl-out"></div>
+  </section>
+
   <!-- KARYAWAN -->
   <section id="tab-karyawan" hidden>
     <h1>Karyawan</h1>
@@ -603,7 +720,7 @@ var LOAD = {
 function show(tab) {
   var tujuan = tab;
   if (tab !== 'absen' && !PW) tab = 'login';
-  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === (tujuan === 'bondetail' ? 'bon' : tujuan)); });
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === ({ bondetail: 'bon', slip: 'gaji' }[tujuan] || tujuan)); });
   document.querySelectorAll('main > section').forEach(function (s) { s.hidden = s.id !== 'tab-' + tab; });
   show.tujuan = tujuan;
   window.scrollTo(0, 0);
@@ -882,6 +999,11 @@ $('#bd-ulang').onclick = function () {
 };
 
 var KAT = { BAHAN: 'Bahan baku', OPERASIONAL: 'Operasional', PERALATAN: 'Peralatan', LAINNYA: 'Lainnya' };
+function chipStok(b) {
+  if (b.sumber !== 'STOK') return '';
+  return '<span class="chip" title="' + esc(b.catatan_konfirmasi || '') + '">dari aplikasi stok</span>' +
+    (/PERIKSA/.test(b.catatan_konfirmasi || '') ? '<span class="chip" style="color:var(--due);border-color:var(--due)" title="' + esc(b.catatan_konfirmasi) + '">mungkin dobel</span>' : '');
+}
 function loadBon() {
   loadHutang().catch(function () {});
   return call('listBon', { status: $('#bn-filter').value }).then(function (list) {
@@ -919,7 +1041,7 @@ function loadBon() {
         '<button class="btn" onclick="bayar(\'' + b.bon_id + '\')">Simpan pembayaran</button>' +
         '<div class="msg" id="py-msg-' + b.bon_id + '"></div></details>';
       return '<div class="bon ' + cls + '">' + cek +
-        '<div><div class="sup">' + esc(b.supplier) + '<span class="chip">' + esc(KAT[b.kategori] || b.kategori) + '</span></div>' +
+        '<div><div class="sup">' + esc(b.supplier) + '<span class="chip">' + esc(KAT[b.kategori] || b.kategori) + '</span>' + chipStok(b) + '</div>' +
         '<div class="meta">' + status + '</div>' +
         '<div class="meta">Bon ' + esc(tglPanjang(b.tanggal_bon)) + (b.deskripsi ? ', ' + esc(b.deskripsi) : '') +
         '. <a class="link" href="#" onclick="bukaBon(\'' + b.bon_id + '\');return false">Lihat foto dan detail</a></div>' +
@@ -1196,7 +1318,8 @@ function loadLaporan() {
       row('Total biaya', a.biaya_total_rp, b.biaya_total_rp, true, true) +
       row('Laba bersih', a.laba_rp, b.laba_rp, false, true) +
       '</table></div>' +
-      '<p class="muted" style="margin-top:10px">Belum termasuk biaya yang tidak dicatat di aplikasi (sewa, listrik, dll.) kecuali dicatat sebagai bon Operasional. Gaji dihitung dari tab Gaji untuk periode yang sama.</p>';
+      '<p class="muted" style="margin-top:10px">Belum termasuk biaya yang tidak dicatat di aplikasi (sewa, listrik, dll.) kecuali dicatat sebagai bon Operasional. Gaji dihitung dari tab Gaji untuk periode yang sama.</p>' +
+      stokHtml(r.stok, a.omset_rp);
   }).catch(function (e) { $('#lp-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
 }
 function namaBulan(ym) {
@@ -1215,6 +1338,280 @@ $('#rh-cari').onclick = function () {
   }).catch(function (e) { $('#rh-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
 };
 $('#rh-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#rh-cari').click(); });
+
+
+// ==================== v1.4: kas harian, kasbon, slip gaji, anggaran, backup, sinkron stok ====================
+function angkaRp(v) { var s = String(v == null ? '' : v).replace(/[.\s]/g, ''); return /^\d+$/.test(s) ? Number(s) : 0; }
+function warnaSelisih(n) { return n === 0 ? 'var(--bean)' : Math.abs(n) <= 5000 ? 'var(--soon)' : 'var(--due)'; }
+function plus(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + rp(Math.abs(n)); }
+
+// ---------- kas harian ----------
+var KH = { pecahan: [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100], adaOmset: false };
+$('#kh-pecahan').innerHTML = KH.pecahan.map(function (n) {
+  return '<label class="pc"><span>' + rp(n).replace('Rp ', '') + '</span><input inputmode="numeric" data-pc="' + n + '" placeholder="0" aria-label="Jumlah lembar ' + rp(n) + '"></label>';
+}).join('');
+$('#kh-tgl').value = hariIni(); $('#kh-ym').value = bulanIni();
+function pecahanIsi() {
+  var o = {}, ada = false;
+  document.querySelectorAll('[data-pc]').forEach(function (el) { if (angkaRp(el.value)) { o[el.dataset.pc] = String(angkaRp(el.value)); ada = true; } });
+  return ada ? o : null;
+}
+function hitungKH() {
+  var pc = pecahanIsi();
+  if (pc) $('#kh-fisik').value = Object.keys(pc).reduce(function (s, k) { return s + Number(k) * Number(pc[k]); }, 0);
+  var harus = angkaRp($('#kh-awal').value) + angkaRp($('#kh-tunai').value) - angkaRp($('#kh-keluar').value);
+  var fisikIsi = $('#kh-fisik').value.trim() !== '';
+  var sel = angkaRp($('#kh-fisik').value) - harus;
+  $('#kh-harus').textContent = rp(harus);
+  $('#kh-selisih').textContent = fisikIsi ? plus(sel) : 'Rp –';
+  $('#kh-selisih').style.color = fisikIsi ? warnaSelisih(sel) : '';
+  $('#kh-sisa').textContent = fisikIsi ? rp(angkaRp($('#kh-fisik').value) - angkaRp($('#kh-setor').value)) : 'Rp –';
+}
+['#kh-awal', '#kh-tunai', '#kh-keluar', '#kh-fisik', '#kh-setor'].forEach(function (s) { $(s).addEventListener('input', hitungKH); });
+$('#kh-pecahan').addEventListener('input', hitungKH);
+$('#kh-tgl').onchange = function () { $('#kh-msg').textContent = ''; isiKH(); };
+$('#kh-ym').onchange = function () { daftarKH(); };
+function isiKH() {
+  return call('getKasHarian', { tanggal: $('#kh-tgl').value || hariIni() }).then(function (r) {
+    var a = r.ada;
+    KH.adaOmset = r.omset_tunai_rp !== null;
+    document.querySelectorAll('[data-pc]').forEach(function (el) { el.value = a && a.pecahan[el.dataset.pc] ? a.pecahan[el.dataset.pc] : ''; });
+    $('#kh-awal').value = a ? a.kas_awal_rp : r.kas_awal_saran_rp;
+    $('#kh-tunai').value = KH.adaOmset ? r.omset_tunai_rp : (a ? a.tunai_omset_rp : '');
+    $('#kh-tunai').readOnly = KH.adaOmset;
+    $('#kh-keluar').value = a ? a.keluar_laci_rp : '';
+    $('#kh-fisik').value = a ? a.fisik_rp : '';
+    $('#kh-setor').value = a ? a.setor_bank_rp : '';
+    $('#kh-cat').value = a ? a.catatan.replace(/\s*\[revisi[^\]]*\]/g, '') : '';
+    $('#kh-info').innerHTML = (KH.adaOmset ? 'Omset tunai diambil dari tab Omset. ' : '<span class="notice">Omset tanggal ini belum dicatat: isi omset tunai manual atau impor Majoo dulu.</span> ') +
+      (r.kas_awal_dari && !a ? 'Kas awal = sisa laci ' + esc(tglPanjang(r.kas_awal_dari)) + '.' : '') +
+      (a ? ' <span class="ok">Sudah dicatat ' + esc(a.updated_at) + ' oleh ' + esc(a.dicatat_oleh) + '.</span>' + (OWNER() ? ' Simpan lagi untuk merevisi.' : ' Hanya pemilik yang bisa mengubah.') : '');
+    $('#kh-save').disabled = !!a && !OWNER();
+    hitungKH();
+  });
+}
+function daftarKH() {
+  return call('listKasHarian', { bulan: $('#kh-ym').value || bulanIni() }).then(function (r) {
+    $('#kh-sum').innerHTML = '<div class="ledger-head" style="margin-bottom:14px">' +
+      '<div><div class="money" style="color:' + warnaSelisih(r.total_selisih_rp) + '">' + plus(r.total_selisih_rp) + '</div><div class="k">Total selisih bulan ini</div></div>' +
+      '<div><div class="money">' + r.hari_selisih + '</div><div class="k">Hari dengan selisih &gt; Rp 5.000</div></div>' +
+      '<div><div class="money">' + rp(r.total_setor_rp) + '</div><div class="k">Disetor ke bank</div></div></div>' +
+      (r.belum_dicek.length ? '<p class="notice">Ada omset tunai yang belum dicek kasnya: ' + r.belum_dicek.map(function (t) { return esc(tglPanjang(t)); }).join(', ') + '.</p>' : '');
+    $('#kh-list').innerHTML = r.items.length ? '<table><tr><th>Tanggal</th><th class="r">Seharusnya</th><th class="r">Fisik</th><th class="r">Selisih</th><th class="r">Setor</th><th>Catatan</th></tr>' +
+      r.items.map(function (x) {
+        return '<tr><td><a class="link" href="#" onclick="bukaKH(\'' + esc(x.tanggal) + '\');return false">' + esc(tglPanjang(x.tanggal)) + '</a>' +
+          (x.omset_berubah ? '<div class="notice" style="font-size:13px">Omset tunai berubah jadi ' + rp(x.omset_tunai_sekarang) + '</div>' : '') + '</td>' +
+          '<td class="r">' + rp(x.seharusnya_rp) + '</td><td class="r">' + rp(x.fisik_rp) + '</td>' +
+          '<td class="r" style="color:' + warnaSelisih(x.selisih_rp) + ';font-weight:600">' + plus(x.selisih_rp) + '</td><td class="r">' + rp(x.setor_bank_rp) +
+          '</td><td class="muted" style="font-size:14px">' + esc(x.catatan) + '</td></tr>';
+      }).join('') + '</table>' : kosong('Belum ada catatan kas harian bulan ini.');
+  });
+}
+window.bukaKH = function (t) { $('#kh-tgl').value = t; isiKH().catch(function (e) { say('#kh-msg', errText(e), true); }); window.scrollTo(0, 0); };
+function loadKasHarian() { return Promise.all([isiKH(), daftarKH()]); }
+$('#kh-save').onclick = function () {
+  say('#kh-msg', 'Menyimpan...');
+  call('simpanKasHarian', { tanggal: $('#kh-tgl').value, kas_awal_rp: $('#kh-awal').value, tunai_omset_rp: $('#kh-tunai').value,
+    keluar_laci_rp: $('#kh-keluar').value, fisik_rp: $('#kh-fisik').value, setor_bank_rp: $('#kh-setor').value,
+    pecahan: pecahanIsi() || {}, catatan: $('#kh-cat').value }).then(function (r) {
+    say('#kh-msg', r.status === 'COCOK' ? 'Tersimpan. Kas cocok (selisih ' + plus(r.selisih_rp) + ').' : 'Tersimpan dengan selisih ' + plus(r.selisih_rp) + '.', r.status !== 'COCOK');
+    return Promise.all([isiKH(), daftarKH()]);
+  }).catch(function (e) { say('#kh-msg', errText(e), true); });
+};
+
+// ---------- kasbon ----------
+$('#kb-tgl').value = hariIni();
+function loadKasbon() {
+  $('#kb-form-blok').hidden = !OWNER();
+  return Promise.all([call('listKaryawan'), call('listKasbon')]).then(function (h) {
+    $('#kb-kar').innerHTML = '<option value="">Pilih karyawan</option>' + h[0].filter(function (k) { return k.aktif === 'YA'; })
+      .map(function (k) { return '<option value="' + esc(k.karyawan_id) + '">' + esc(k.nama) + '</option>'; }).join('');
+    var list = h[1], aktif = list.filter(function (x) { return x.status === 'AKTIF'; });
+    $('#kb-sum').innerHTML = '<div style="margin-bottom:14px"><div class="money">' + rp(aktif.reduce(function (s, x) { return s + x.sisa_rp; }, 0)) +
+      '</div><div class="muted">Sisa kasbon belum dipotong (' + aktif.length + ' kasbon aktif)</div></div>';
+    $('#kb-list').innerHTML = list.length ? '<table><tr><th>Tanggal</th><th>Karyawan</th><th class="r">Jumlah</th><th class="r">Per bulan</th><th class="r">Sisa</th><th></th></tr>' +
+      list.map(function (x) {
+        var aksi = x.status === 'AKTIF' ? (OWNER() && x.sisa_rp === x.jumlah_rp ? '<button class="btn quiet" onclick="batalKasbon(\'' + esc(x.kasbon_id) + '\')">Batalkan</button>' : '<span class="muted">Aktif</span>') :
+          x.status === 'LUNAS' ? '<span class="ok">Lunas</span>' : '<span class="muted" title="' + esc(x.catatan_batal) + '">Dibatalkan</span>';
+        return '<tr style="' + (x.status === 'BATAL' ? 'opacity:.5;text-decoration:line-through' : '') + '"><td>' + esc(tglPanjang(x.tanggal)) + '</td><td>' + esc(x.nama) +
+          (x.keterangan ? '<div class="muted" style="font-size:13px">' + esc(x.keterangan) + '</div>' : '') + '</td><td class="r">' + rp(x.jumlah_rp) +
+          '</td><td class="r">' + rp(x.cicilan_rp) + '</td><td class="r"><b>' + rp(x.sisa_rp) + '</b></td><td class="r">' + aksi + '</td></tr>';
+      }).join('') + '</table>' : kosong('Belum ada kasbon.');
+  });
+}
+$('#kb-save').onclick = function () {
+  var nama = $('#kb-kar').selectedOptions[0] ? $('#kb-kar').selectedOptions[0].textContent : '';
+  if (!$('#kb-kar').value) { say('#kb-msg', 'Pilih karyawan.', true); return; }
+  if (!confirm('Catat kasbon ' + rp(angkaRp($('#kb-jml').value)) + ' untuk ' + nama + '?')) return;
+  call('tambahKasbon', { karyawan_id: $('#kb-kar').value, tanggal: $('#kb-tgl').value, jumlah_rp: $('#kb-jml').value,
+    cicilan_rp: $('#kb-cicil').value, keterangan: $('#kb-ket').value }).then(function () {
+    say('#kb-msg', 'Kasbon tersimpan. Akan dipotong saat gaji dihitung.');
+    $('#kb-jml').value = ''; $('#kb-cicil').value = ''; $('#kb-ket').value = '';
+    return loadKasbon();
+  }).catch(function (e) { say('#kb-msg', errText(e), true); });
+};
+window.batalKasbon = function (id) {
+  var alasan = prompt('Alasan membatalkan kasbon ini:');
+  if (!alasan) return;
+  call('batalKasbon', { kasbon_id: id, alasan: alasan }).then(loadKasbon).catch(function (e) { alert(errText(e)); });
+};
+
+// ---------- gaji: kolom kasbon + slip ----------
+renderGaji = function (list) {
+  var kotor = list.reduce(function (s, g) { return s + g.total_rp; }, 0), bersih = list.reduce(function (s, g) { return s + g.bersih_rp; }, 0);
+  $('#gj-list').innerHTML = list.length ?
+    '<div class="ledger-head" style="margin:10px 0 16px"><div><div class="money">' + rp(kotor) + '</div><div class="k">Total gaji (biaya)</div></div>' +
+    '<div><div class="money">' + rp(kotor - bersih) + '</div><div class="k">Potongan kasbon</div></div>' +
+    '<div><div class="money">' + rp(bersih) + '</div><div class="k">Dibayarkan ke karyawan</div></div></div>' +
+    '<table><tr><th>Nama</th><th class="r">Hari</th><th class="r">Jam</th><th class="r">Lembur</th><th class="r">Gaji</th><th class="r">Kasbon</th><th class="r">Diterima</th><th></th></tr>' +
+    list.map(function (g) {
+      var aksi = g.status === 'DRAFT' && !OWNER() ? '<span class="muted">Menunggu dibayar pemilik</span>' : g.status === 'DRAFT' ? '<button class="btn quiet" onclick="gajiDibayar(\'' + g.gaji_id + '\')">Tandai dibayar</button>' :
+        '<span class="ok">Dibayar ' + esc(tglPanjang(g.dibayar_at)) + '</span>';
+      return '<tr><td>' + esc(g.nama) + '</td><td class="r">' + g.hari_hadir + '</td><td class="r">' + g.jam_kerja +
+        '</td><td class="r">' + rp(g.lembur_rp) + '</td><td class="r">' + rp(g.total_rp) + '</td><td class="r">' + (g.kasbon_rp ? '−' + rp(g.kasbon_rp) : '–') +
+        '</td><td class="r"><b>' + rp(g.bersih_rp) + '</b></td><td class="r" style="white-space:nowrap">' + aksi +
+        ' <button class="btn quiet" onclick="bukaSlip(\'' + g.gaji_id + '\')">Slip</button></td></tr>';
+    }).join('') + '</table>' : kosong('Gaji periode ini belum dihitung. Tekan Hitung gaji.');
+};
+window.bukaSlip = function (id) {
+  show('slip');
+  $('#sl-out').innerHTML = '<p class="muted">Memuat slip...</p>';
+  call('slipGaji', { gaji_id: id }).then(function (s) {
+    var baris = function (k, v, kuat) { return '<tr' + (kuat ? ' class="tot"' : '') + '><td>' + k + '</td><td class="r">' + v + '</td></tr>'; };
+    $('#sl-out').innerHTML =
+      '<div class="slip-head"><div><div class="brand-s">Table Coffee</div><div class="muted">Slip gaji</div></div>' +
+      '<div class="r"><b>' + esc(namaBulanPanjang(s.periode)) + '</b><div class="muted">' + (s.status === 'DIBAYAR' ? 'Dibayar ' + esc(tglPanjang(s.dibayar_at)) : 'DRAFT, belum dibayar') + '</div></div></div>' +
+      '<p style="margin:18px 0 6px"><b>' + esc(s.nama) + '</b> <span class="muted">(' + esc(s.karyawan_id) + ')</span></p>' +
+      '<p class="muted" style="margin:0 0 14px">Hadir ' + s.hari_hadir + ' hari, ' + s.jam_kerja + ' jam kerja, lembur ' + s.jam_lembur + ' jam' + (s.tarif_lembur_jam ? ' × ' + rp(s.tarif_lembur_jam) : '') + '</p>' +
+      '<table>' + baris('Gaji pokok', rp(s.gaji_pokok_rp)) + baris('Lembur', rp(s.lembur_rp)) + baris('Total pendapatan', rp(s.total_rp), true) +
+      s.kasbon.map(function (k) {
+        return baris('Potongan kasbon ' + esc(tglPanjang(k.tanggal)) + (k.keterangan ? ' (' + esc(k.keterangan) + ')' : '') +
+          '<div class="muted" style="font-size:13px">sisa setelah ini ' + rp(k.sisa_setelah_rp) + '</div>', '−' + rp(k.potong_rp));
+      }).join('') +
+      baris('Diterima', rp(s.bersih_rp), true) + '</table>' +
+      '<div class="ttd"><div>Diserahkan oleh<br><br><br>( pemilik )</div><div>Diterima oleh<br><br><br>( ' + esc(s.nama) + ' )</div></div>' +
+      '<p class="muted" style="font-size:12px;margin-top:18px">Dicetak ' + esc(s.dicetak_at) + ' WIB</p>';
+  }).catch(function (e) { $('#sl-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+};
+$('#sl-back').onclick = function () { show('gaji'); };
+function namaBulanPanjang(ym) {
+  var n = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  return n[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
+}
+
+// ---------- anggaran ----------
+var POS = { BAHAN: 'Bahan baku', OPERASIONAL: 'Operasional', PERALATAN: 'Peralatan', TRANSPORT: 'Transport', LAINNYA: 'Lainnya', GAJI: 'Gaji' };
+$('#ag-ym').value = bulanIni();
+$('#ag-ym').onchange = function () { loadAnggaran(); };
+$('#ag-form').innerHTML = Object.keys(POS).map(function (k) {
+  return '<div class="field"><label for="ag-' + k + '">' + POS[k] + ' (Rp)</label><input id="ag-' + k + '" inputmode="numeric" placeholder="0 = tanpa batas"></div>';
+}).join('');
+function loadAnggaran() {
+  $('#ag-form-blok').hidden = !OWNER();
+  $('#ag-out').innerHTML = '<p class="muted">Menghitung...</p>';
+  return call('getAnggaran', { bulan: $('#ag-ym').value || bulanIni() }).then(function (r) {
+    var warna = { AMAN: 'var(--bean)', HAMPIR: 'var(--soon)', LEWAT: 'var(--due)', TANPA: 'var(--soft)' };
+    var label = { AMAN: 'Aman', HAMPIR: 'Hati-hati', LEWAT: 'Lewat batas', TANPA: 'Belum diatur' };
+    r.pos.forEach(function (x) { $('#ag-' + x.pos).value = x.batas_rp || ''; });
+    var lewat = r.pos.filter(function (x) { return x.status === 'LEWAT'; }).length;
+    $('#ag-out').innerHTML =
+      '<div class="ledger-head" style="margin:6px 0 18px"><div class="total"><div class="big">' + rp(r.total_realisasi_rp) + '</div><div class="k">Terpakai dari anggaran ' + rp(r.total_batas_rp) + '</div></div>' +
+      '<div><div class="money" style="color:' + (lewat ? 'var(--due)' : 'var(--bean)') + '">' + lewat + '</div><div class="k">Pos lewat batas</div></div>' +
+      '<div><div class="money">' + (r.hari_berlalu ? r.hari_berlalu + '/' + r.hari_bulan : 'Selesai') + '</div><div class="k">Hari berjalan</div></div></div>' +
+      (!r.dari_bulan ? '<p class="notice">Anggaran belum pernah diatur. ' + (OWNER() ? 'Isi formulir di bawah.' : 'Minta pemilik mengaturnya.') + '</p>' :
+        r.dari_bulan !== r.bulan ? '<p class="muted">Memakai anggaran ' + esc(namaBulan(r.dari_bulan)) + '. Simpan di bawah untuk membuat anggaran khusus bulan ini.</p>' : '') +
+      '<div class="table-wrap"><table><tr><th>Pos</th><th class="r">Anggaran</th><th class="r">Terpakai</th><th>Pemakaian</th>' + (r.hari_berlalu ? '<th class="r">Perkiraan akhir bulan</th>' : '') + '<th>Status</th></tr>' +
+      r.pos.map(function (x) {
+        var pct = x.persen == null ? 0 : Math.min(100, x.persen);
+        return '<tr><td>' + POS[x.pos] + '</td><td class="r">' + (x.batas_rp ? rp(x.batas_rp) : '–') + '</td><td class="r">' + rp(x.realisasi_rp) + '</td>' +
+          '<td style="min-width:120px"><div class="bar"><span style="width:' + pct + '%;background:' + warna[x.status] + '"></span></div><span class="muted" style="font-size:13px">' + (x.persen == null ? '' : x.persen + '%') + '</span></td>' +
+          (r.hari_berlalu ? '<td class="r">' + rp(x.perkiraan_rp) + '</td>' : '') +
+          '<td style="color:' + warna[x.status] + ';font-weight:600">' + label[x.status] + '</td></tr>';
+      }).join('') + '</table></div>' +
+      '<p class="muted" style="margin-top:10px">"Hati-hati" = sudah 80% terpakai, atau dengan laju sekarang akan lewat batas di akhir bulan.</p>';
+  }).catch(function (e) { $('#ag-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+}
+$('#ag-save').onclick = function () {
+  var batas = {};
+  Object.keys(POS).forEach(function (k) { batas[k] = $('#ag-' + k).value; });
+  call('simpanAnggaran', { bulan: $('#ag-ym').value || bulanIni(), batas: batas }).then(function () {
+    say('#ag-msg', 'Anggaran tersimpan.'); return loadAnggaran();
+  }).catch(function (e) { say('#ag-msg', errText(e), true); });
+};
+
+// ---------- backup & sambungan ----------
+function loadAtur() {
+  $('#at-backup').hidden = !OWNER();
+  if (!OWNER()) { $('#at-out').innerHTML = '<p class="muted">Halaman ini hanya untuk pemilik.</p>'; return Promise.resolve(); }
+  return call('statusBackup').then(function (s) {
+    var cek = function (ok, teks, saran) { return '<li><span class="' + (ok ? 'ok' : 'err') + '">' + (ok ? '✓' : '✗') + '</span> ' + teks + (ok || !saran ? '' : ' <span class="muted">— ' + saran + '</span>') + '</li>'; };
+    $('#at-out').innerHTML = '<ul class="cek">' +
+      cek(!!s.terakhir, 'Backup terakhir: ' + (s.terakhir ? esc(s.terakhir) + ' WIB' + (s.url ? ' (<a class="link" href="' + esc(s.url) + '" target="_blank" rel="noopener">buka</a>)' : '') : 'belum pernah'), 'tekan Backup sekarang') +
+      cek(s.jadwal_backup, 'Backup otomatis setiap malam ±23:00', 'jalankan pasangSemuaJadwal di Apps Script (SETUP.md)') +
+      cek(s.jadwal_pengingat, 'Email pengingat jatuh tempo ±07:00', 'jalankan pasangSemuaJadwal') +
+      cek(s.stok_tersambung, 'Tersambung ke aplikasi stok', 'isi STOK_SPREADSHEET_ID di Script Properties') +
+      cek(s.jadwal_sinkron, 'Sinkron bon stok otomatis tiap 15 menit' + (s.sinkron_terakhir ? ' (terakhir ' + esc(s.sinkron_terakhir) + ')' : ''), 'jalankan pasangSemuaJadwal setelah STOK_SPREADSHEET_ID diisi') +
+      '</ul>';
+  });
+}
+$('#at-backup').onclick = function () {
+  say('#at-msg', 'Membuat backup... (bisa 10–30 detik)');
+  call('backupSekarang').then(function (r) { say('#at-msg', 'Backup dibuat: ' + r.nama + (r.dibuang ? '. ' + r.dibuang + ' backup lama dibuang ke Sampah.' : '.')); return loadAtur(); })
+    .catch(function (e) { say('#at-msg', errText(e), true); });
+};
+function teksSinkron(r) {
+  var t = r.baru ? r.baru + ' bon baru dari aplikasi stok' : 'Tidak ada bon baru dari aplikasi stok';
+  if (r.diubah) t += ', ' + r.diubah + ' diperbarui';
+  if (r.lunas_di_stok) t += ', ' + r.lunas_di_stok + ' sudah lunas di aplikasi stok';
+  if (r.dobel && r.dobel.length) t += '. PERIKSA ' + r.dobel.length + ' bon yang mungkin dobel dengan bon manual (lihat catatan bon)';
+  if (r.hilang && r.hilang.length) t += '. ' + r.hilang.length + ' bon tidak lagi dikonfirmasi di aplikasi stok: ' + r.hilang.map(function (h) { return h.supplier + ' ' + h.ref_stok_id; }).join(', ');
+  if (r.tanpa_total) t += '. ' + r.tanpa_total + ' bon stok belum punya total harga (dilewati)';
+  return t + '.';
+}
+function sinkronSekarang(msgId) {
+  say(msgId, 'Mengambil bon dari aplikasi stok...');
+  return call('sinkronStok').then(function (r) { say(msgId, teksSinkron(r), (r.dobel && r.dobel.length) || (r.hilang && r.hilang.length)); return r; })
+    .catch(function (e) { say(msgId, errText(e), true); });
+}
+$('#at-sinkron').onclick = function () { sinkronSekarang('#at-msg').then(loadAtur); };
+
+// tombol sinkron di layar Bon
+(function () {
+  var blok = document.createElement('div');
+  blok.className = 'block';
+  blok.innerHTML = '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn quiet" id="bn-sinkron">Ambil bon dari aplikasi stok</button>' +
+    '<span class="muted" id="bn-sinkron-info"></span></div><div class="msg" id="bn-sinkron-msg" aria-live="polite"></div>';
+  $('#bn-sum').parentNode.insertBefore(blok, $('#bn-sum'));
+  $('#bn-sinkron').onclick = function () { sinkronSekarang('#bn-sinkron-msg').then(function () { return loadBon(); }); };
+})();
+var loadBonAsli = loadBon;
+loadBon = function () {
+  call('statusSinkronStok').then(function (s) {
+    $('#bn-sinkron-info').textContent = !s.tersambung ? 'Belum tersambung ke aplikasi stok.' :
+      'Bon yang dikonfirmasi manager di aplikasi stok masuk otomatis' + (s.terakhir ? ' (terakhir ' + s.terakhir + ').' : '.');
+  }).catch(function () {});
+  return loadBonAsli();
+};
+LOAD.bon = loadBon;
+
+// ---------- laporan: data stok ----------
+function stokHtml(s, omset) {
+  if (!s) return '<p class="muted" style="margin-top:18px">Aplikasi stok belum disambungkan, jadi nilai stok dan waste belum tampil.</p>';
+  if (s.error) return '<div class="block" style="margin-top:22px"><h2>Dari aplikasi stok</h2><p class="err">' + esc(s.error) + '</p></div>';
+  var pct = omset > 0 ? Math.round(s.waste_rp / omset * 1000) / 10 : null;
+  return '<div class="block" style="margin-top:22px"><h2>Dari aplikasi stok</h2><div class="ledger-head" style="margin:6px 0 12px">' +
+    '<div><div class="money">' + rp(s.nilai_stok_rp) + '</div><div class="k">Nilai stok sekarang</div></div>' +
+    '<div><div class="money" style="color:' + (s.waste_rp ? 'var(--due)' : 'inherit') + '">' + rp(s.waste_rp) + '</div><div class="k">Bahan terbuang (waste)' + (pct != null ? ', ' + pct + '% omset' : '') + '</div></div>' +
+    '<div><div class="money">' + rp(s.pembelian_stok_rp) + '</div><div class="k">Barang masuk berharga (stok)</div></div></div>' +
+    (s.waste_teratas.length ? '<p class="muted">Waste terbesar: ' + s.waste_teratas.map(function (w) { return esc(w.nama) + ' ' + rp(w.rp); }).join(', ') + '.</p>' : '') +
+    '<p class="muted">Waste = jumlah terbuang × harga beli terakhir. Barang masuk dari aplikasi stok sudah termasuk di "Bon supplier" bila bonnya sudah disinkron.</p></div>';
+}
+
+LOAD.kasharian = loadKasHarian;
+LOAD.kasbon = loadKasbon;
+LOAD.anggaran = loadAnggaran;
+LOAD.atur = loadAtur;
+LOAD.slip = function () { return Promise.resolve(); };
 
 if (PW && !ROLE) { PW = ''; }   // sesi lama tanpa peran: minta masuk ulang
 tampilPeran();
