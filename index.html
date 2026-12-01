@@ -244,12 +244,6 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
       <p class="lede" id="lg-tujuan">Bagian ini untuk manager dan owner.</p>
       <a class="btn" id="lg-portal" href="https://tablespecialtycoffee.github.io/">Masuk dengan akun Table Coffee</a>
       <div class="msg" id="lg-msg"></div>
-      <details class="lg-cadangan" style="margin-top:18px">
-        <summary class="muted">Pakai kata sandi keuangan (cadangan)</summary>
-        <div class="field"><label for="lg-pw">Kata sandi</label>
-          <input id="lg-pw" type="password" autocomplete="current-password"></div>
-        <button class="btn quiet" id="lg-btn">Masuk dengan kata sandi</button>
-      </details>
       <p class="muted" style="margin-top:18px">Staf? <a class="link" href="#absen" id="lg-absen">Buka Absen</a></p>
     </div>
   </section>
@@ -662,7 +656,9 @@ var PW = '';
 var ROLE = '';
 var AKUN = '';   // nama dari akun Table Coffee (masuk lewat portal)
 // Masuk sekali: tanda masuk (bukan kata sandi) disimpan di HP 180 hari.
-try { PW = localStorage.getItem('tc_fin_tok') || ''; ROLE = localStorage.getItem('tc_fin_role') || ''; sessionStorage.removeItem('tc_fin_pw'); } catch (e) {}
+// Hanya akun Table Coffee (portal). Tanda masuk kata sandi lama dibuang.
+try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); sessionStorage.removeItem('tc_fin_pw'); } catch (e) {}
+var DI_PAGES = location.hostname === 'tablespecialtycoffee.github.io', PORTAL_URL = 'https://tablespecialtycoffee.github.io/';
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
   $('#who').hidden = !PW;
@@ -805,7 +801,8 @@ function show(tab) {
   if (tab === 'login') {
     var btn = document.querySelector('nav button[data-tab="' + tujuan + '"]');
     $('#lg-tujuan').textContent = btn && tujuan !== 'login' ? 'Masuk untuk membuka ' + btn.textContent.trim() + '.' : 'Bagian ini untuk pemilik dan admin finance.';
-    setTimeout(function () { $('#lg-pw').focus(); }, 50);
+    var adaSesi = ambil('session', 'tc_token') || (ambil('local', 'tc_last_user') && ambil('local', 'tc_trust_' + ambil('local', 'tc_last_user')));
+    if (DI_PAGES && !adaSesi) { location.replace(PORTAL_URL + '?ke=' + encodeURIComponent(location.pathname + '#' + (tujuan || 'bon'))); return; }   // satu login: masuk di portal
   }
   var aktif = document.querySelector('nav button.on');
   if (aktif && aktif.scrollIntoView) aktif.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -827,17 +824,6 @@ document.querySelectorAll('nav button').forEach(function (b) {
   b.addEventListener('click', function () { show(b.dataset.tab); });
 });
 $('#lg-absen').onclick = function (e) { e.preventDefault(); show('absen'); };
-$('#lg-btn').onclick = function () {
-  PW = $('#lg-pw').value;
-  call('login').then(function (r) {
-    ROLE = r.role;
-    if (r.tok) PW = r.tok;
-    try { localStorage.setItem('tc_fin_tok', PW); localStorage.setItem('tc_fin_role', ROLE); } catch (e) {}
-    tampilPeran();
-    $('#lg-pw').value = '';
-    show(show.tujuan && show.tujuan !== 'absen' ? show.tujuan : 'bon');
-  }).catch(function (e) { PW = ''; say('#lg-msg', errText(e), true); });
-};
 $('#logout').onclick = function () {
   if (PW.indexOf('STOK:') === 0) {   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
     var uid = ambil('local', 'tc_last_user');
@@ -852,7 +838,6 @@ $('#logout').onclick = function () {
   try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (e) {}
   tampilPeran(); show('absen');
 };
-$('#lg-pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lg-btn').click(); });
 
 // ---------- absen ----------
 function jam() {
