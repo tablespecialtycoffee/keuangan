@@ -40,25 +40,34 @@ nav{display:flex;flex-direction:column;gap:2px}
 nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--soft);font-weight:500}
 nav button:hover{color:var(--ink);background:var(--sheet)}
 nav button.on{color:var(--bean);background:color-mix(in srgb,var(--bean) 14%,transparent);font-weight:600}
-nav .sep{height:1px;background:var(--line);margin:10px 12px}
+nav .grps{display:none}
+nav .tabs{display:flex;flex-direction:column;gap:2px}
+nav .lbl{font:600 12px/1 var(--text);color:var(--soft);text-transform:uppercase;letter-spacing:.06em;margin:16px 12px 6px}
+nav .lbl:first-child{margin-top:0}
+body:not(.masuk) .rail nav{display:none}
 .who{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--soft)}
 .who .btn{min-height:38px;padding:9px 12px}
 /* HP: baris tipis selebar layar di atas, tidak menimpa tombol/isi halaman */
-@media (max-width:760px){.who{position:fixed;top:0;left:0;right:0;z-index:20;flex-direction:row;align-items:center;justify-content:space-between;
+@media (max-width:760px){.who{flex-direction:row;align-items:center;justify-content:space-between;
   background:var(--sheet);border-bottom:1px solid var(--line);padding:6px 16px;font-size:13px}
   .who .btn{min-height:32px;padding:6px 12px;font-size:14px}
-  body.masuk main{padding-top:64px}}
+}
 main{padding:36px clamp(16px,4vw,56px) 80px;max-width:1000px;width:100%}
 
 @media (max-width:760px){
-  .app{grid-template-columns:minmax(0,1fr)}
-  .rail{position:fixed;inset:auto 0 0 0;height:auto;padding:0;border:0;border-top:1px solid var(--line);
-    background:var(--sheet);z-index:10;flex-direction:row}
+  .app{display:block}
+  .rail{position:sticky;top:0;height:auto;padding:0;border:0;border-bottom:1px solid var(--line);background:var(--sheet);z-index:10;gap:0}
   .brand{display:none}
-  nav{flex-direction:row;overflow-x:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px;width:100%;scrollbar-width:none}
-  nav .sep{display:none}
-  nav button{white-space:nowrap;padding:10px 12px;font-size:15px}
-  main{padding:22px 16px 110px}
+  .who{order:-1;margin-top:0}
+  .rail{align-self:start}
+  nav .grps{display:flex;gap:6px;padding:8px 12px 4px;overflow-x:auto;scrollbar-width:none}
+  nav .grps button{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-size:15px;color:var(--ink)}
+  nav .grps button.on{background:var(--bean);color:var(--bean-ink);border-color:var(--bean)}
+  nav .tabs{flex-direction:row;overflow-x:auto;padding:2px 8px 6px;gap:2px;scrollbar-width:none}
+  nav .tabs .lbl,nav .tabs button:not(.ingrp){display:none}
+  nav .tabs.satu{display:none}
+  nav button{white-space:nowrap;padding:8px 12px;font-size:15px}
+  main{padding:22px 16px 40px}
 }
 
 /* ---------- tipografi ---------- */
@@ -215,22 +224,25 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
 <div class="app">
   <aside class="rail">
     <div class="brand"><a href="https://tablespecialtycoffee.github.io/" title="Ke halaman awal" style="color:inherit;text-decoration:none"><span class="mk" aria-hidden="true"></span><span>Table Coffee<small>Buku kas</small></span></a></div>
-    <nav aria-label="Menu">
-      <button data-tab="absen" class="on">Absen</button>
-      <span class="sep" aria-hidden="true"></span>
-      <button data-tab="bon">Bon &amp; hutang</button>
-      <button data-tab="omset">Omset</button>
-      <button data-tab="kasharian">Kas harian</button>
-      <button data-tab="kas">Kas kecil</button>
-      <button data-tab="gaji">Gaji</button>
-      <button data-tab="kasbon">Kasbon</button>
-      <button data-tab="laporan">Laporan</button>
-      <button data-tab="anggaran">Anggaran</button>
-      <span class="sep" aria-hidden="true"></span>
-      <button data-tab="karyawan">Karyawan</button>
-      <button data-tab="shift">Shift</button>
-      <button data-tab="absensi">Rekap absensi</button>
-      <button data-tab="atur">Backup &amp; sambungan</button>
+    <nav aria-label="Menu keuangan">
+      <div class="grps"><button data-g="hari">Hari ini</button><button data-g="bon">Bon</button><button data-g="tim">Gaji &amp; tim</button><button data-g="lap">Laporan</button></div>
+      <div class="tabs">
+        <span class="lbl" data-g="hari">Hari ini</span>
+        <button data-tab="kasharian" data-g="hari">Kas harian</button>
+        <button data-tab="omset" data-g="hari">Omset</button>
+        <button data-tab="kas" data-g="hari">Kas kecil</button>
+        <span class="lbl" data-g="bon">Bon</span>
+        <button data-tab="bon" data-g="bon">Bon &amp; hutang</button>
+        <span class="lbl" data-g="tim">Gaji &amp; tim</span>
+        <button data-tab="gaji" data-g="tim">Gaji</button>
+        <button data-tab="kasbon" data-g="tim">Kasbon</button>
+        <button data-tab="karyawan" data-g="tim">Karyawan</button>
+        <button data-tab="absensi" data-g="tim">Rekap absensi</button>
+        <span class="lbl" data-g="lap">Laporan</span>
+        <button data-tab="laporan" data-g="lap">Laporan</button>
+        <button data-tab="anggaran" data-g="lap">Anggaran</button>
+        <button data-tab="atur" data-g="lap">Backup &amp; sambungan</button>
+      </div>
     </nav>
     <div class="who" id="who" hidden><span id="who-role"></span><button class="btn quiet" id="logout">Keluar</button></div>
   </aside>
@@ -244,6 +256,17 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
       <p class="lede" id="lg-tujuan">Bagian ini untuk manager dan owner.</p>
       <a class="btn" id="lg-portal" href="https://tablespecialtycoffee.github.io/">Masuk dengan akun Table Coffee</a>
       <div class="msg" id="lg-msg"></div>
+      <details class="darurat" id="lg-dar" style="margin-top:22px">
+        <summary class="muted">Darurat: portal tidak bisa dibuka?</summary>
+        <p class="muted">Kode 6 angka dikirim ke email Table Coffee. Masuk sebagai owner selama 12 jam.</p>
+        <button class="btn quiet" type="button" id="dr-kirim">Kirim kode ke email</button>
+        <div id="dr-isi" hidden>
+          <div class="field"><label for="dr-kode">Kode dari email</label>
+            <input id="dr-kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 angka"></div>
+          <button class="btn" type="button" id="dr-masuk">Masuk</button>
+        </div>
+        <div class="msg" id="dr-msg"></div>
+      </details>
       <p class="muted" style="margin-top:18px">Staf? <a class="link" href="#absen" id="lg-absen">Buka Absen</a></p>
     </div>
   </section>
@@ -609,27 +632,6 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
     </div>
   </section>
 
-  <!-- SHIFT -->
-  <section id="tab-shift" hidden>
-    <h1>Shift</h1>
-    <div class="block">
-      <div class="cols2" style="max-width:420px"><div class="field"><label for="sf-ym">Bulan</label><input id="sf-ym" type="month"></div></div>
-      <div class="table-wrap" id="sf-list"></div>
-    </div>
-    <div class="block">
-      <h2>Tambah shift</h2>
-      <div class="cols">
-        <div class="field"><label for="sf-tgl">Tanggal</label><input id="sf-tgl" type="date"></div>
-        <div class="field"><label for="sf-kar">Karyawan</label><select id="sf-kar"></select></div>
-        <div class="field"><label for="sf-kode">Nama shift</label><input id="sf-kode" placeholder="Pagi, siang, atau tutup"></div>
-        <div class="field"><label for="sf-mulai">Mulai</label><input id="sf-mulai" type="time"></div>
-        <div class="field"><label for="sf-selesai">Selesai</label><input id="sf-selesai" type="time"></div>
-      </div>
-      <button class="btn" id="sf-save">Tambah shift</button>
-      <div class="msg" id="sf-msg"></div>
-    </div>
-  </section>
-
   <!-- REKAP ABSENSI -->
   <section id="tab-absensi" hidden>
     <h1>Rekap absensi</h1>
@@ -658,9 +660,11 @@ var AKUN = '';   // nama dari akun Table Coffee (masuk lewat portal)
 // Masuk sekali: tanda masuk (bukan kata sandi) disimpan di HP 180 hari.
 // Hanya akun Table Coffee (portal). Tanda masuk kata sandi lama dibuang.
 try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); sessionStorage.removeItem('tc_fin_pw'); } catch (e) {}
+try { var dar = localStorage.getItem('tc_fin_dar') || ''; if (dar && Number(dar.split('|')[1]) > Date.now()) { PW = dar; ROLE = 'pemilik'; AKUN = 'Darurat'; } else localStorage.removeItem('tc_fin_dar'); } catch (e) {}
 var DI_PAGES = location.hostname === 'tablespecialtycoffee.github.io', PORTAL_URL = 'https://tablespecialtycoffee.github.io/';
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
+  if (window.TCDock && ROLE) TCDock.peran(ROLE === 'pemilik' ? 'owner' : 'manager');
   $('#who').hidden = !PW;
   document.body.classList.toggle('masuk', !!PW);
   $('#who-role').textContent = (AKUN ? AKUN + ' · ' : '') + (ROLE === 'pemilik' ? 'owner' : 'manager');
@@ -679,7 +683,7 @@ function call(action, data) {
   }).catch(function (e) {
     if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) {   // kata sandi diganti / tanda masuk kedaluwarsa
       PW = ''; ROLE = '';
-      try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (x) {}
+      try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); localStorage.removeItem('tc_fin_dar'); } catch (x) {}
       tampilPeran(); show(show.tujuan || 'bon');
     }
     throw e;
@@ -787,12 +791,17 @@ function prepFile(file, ocr) {
 // ---------- navigasi ----------
 var LOAD = {
   omset: loadOmset, bon: loadBon, karyawan: loadKaryawan,
-  shift: function () { return loadKaryawanOpsi().then(loadShift); }, absensi: loadAbsensi, gaji: loadGaji, kas: loadKas, laporan: loadLaporan
+  absensi: loadAbsensi, gaji: loadGaji, kas: loadKas, laporan: loadLaporan
 };
 function show(tab) {
   var tujuan = tab;
   if (tab !== 'absen' && !PW) tab = 'login';
-  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === ({ bondetail: 'bon', slip: 'gaji' }[tujuan] || tujuan)); });
+  var kini = { bondetail: 'bon', slip: 'gaji' }[tujuan] || tujuan, tb = document.querySelector('nav button[data-tab="' + kini + '"]');
+  if (tb) show.grp = tb.dataset.g;
+  document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === kini); b.classList.toggle('ingrp', b.dataset.g === show.grp); });
+  document.querySelectorAll('nav .grps button').forEach(function (b) { b.classList.toggle('on', !!tb && b.dataset.g === show.grp); });
+  $('nav .tabs').classList.toggle('satu', document.querySelectorAll('nav .tabs button.ingrp').length < 2);
+  if (window.TCDock) TCDock.aktif(tab === 'absen' ? 'absen' : 'keu');
   document.querySelectorAll('main > section').forEach(function (s) { s.hidden = s.id !== 'tab-' + tab; });
   show.tujuan = tujuan;
   window.scrollTo(0, 0);
@@ -802,9 +811,10 @@ function show(tab) {
     var btn = document.querySelector('nav button[data-tab="' + tujuan + '"]');
     $('#lg-tujuan').textContent = btn && tujuan !== 'login' ? 'Masuk untuk membuka ' + btn.textContent.trim() + '.' : 'Bagian ini untuk pemilik dan admin finance.';
     var adaSesi = ambil('session', 'tc_token') || (ambil('local', 'tc_last_user') && ambil('local', 'tc_trust_' + ambil('local', 'tc_last_user')));
-    if (DI_PAGES && !adaSesi) { location.replace(PORTAL_URL + '?ke=' + encodeURIComponent(location.pathname + '#' + (tujuan || 'bon'))); return; }   // satu login: masuk di portal
+    if (tujuan === 'darurat') { $('#lg-dar').open = true; $('#lg-tujuan').textContent = 'Masuk darurat dengan kode email.'; }
+    else if (DI_PAGES && !adaSesi) { location.replace(PORTAL_URL + '?ke=' + encodeURIComponent(location.pathname + '#' + (tujuan || 'bon'))); return; }   // satu login: masuk di portal
   }
-  var aktif = document.querySelector('nav button.on');
+  var aktif = document.querySelector('nav [data-tab].on');
   if (aktif && aktif.scrollIntoView) aktif.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 // Galat memuat data: pesan di dalam halaman (bukan dialog), dengan tombol Coba lagi.
@@ -820,9 +830,28 @@ function bannerMuat(tab, pesan) {
   d.querySelector('button').onclick = function () { show(tab); };
   h1.insertAdjacentElement('afterend', d);
 }
-document.querySelectorAll('nav button').forEach(function (b) {
-  b.addEventListener('click', function () { show(b.dataset.tab); });
+document.querySelectorAll('nav [data-tab]').forEach(function (b) {
+  b.addEventListener('click', function () { show.akhir = show.akhir || {}; show.akhir[b.dataset.g] = b.dataset.tab; show(b.dataset.tab); });
 });
+document.querySelectorAll('nav .grps button').forEach(function (b) {   // kelompok: buka menu terakhir di kelompok itu
+  b.addEventListener('click', function () { var g = b.dataset.g; show((show.akhir && show.akhir[g]) || document.querySelector('nav [data-tab][data-g="' + g + '"]').dataset.tab); });
+});
+// tautan dari bar bawah (#absen, #bon) saat halaman sudah terbuka
+window.addEventListener('hashchange', function () { var t = location.hash.replace('#', ''); if (LOAD[t] || t === 'absen') show(t); });
+$('#dr-kirim').onclick = function () {
+  var b = this; b.disabled = true;
+  callServer('kodeDarurat', {}).then(function (d) {
+    say('#dr-msg', 'Kode dikirim ke ' + d.ke + '. Berlaku 10 menit.'); $('#dr-isi').hidden = false; $('#dr-kode').focus();
+  }).catch(function (e) { say('#dr-msg', errText(e), true); }).then(function () { b.disabled = false; });
+};
+$('#dr-masuk').onclick = function () {
+  callServer('masukDarurat', { kode: $('#dr-kode').value }).then(function (d) {
+    PW = d.tok; ROLE = d.role; AKUN = 'Darurat';
+    simpan('local', 'tc_fin_dar', d.tok); tampilPeran();
+    show(show.tujuan && show.tujuan !== 'absen' && show.tujuan !== 'darurat' ? show.tujuan : 'bon');
+  }).catch(function (e) { say('#dr-msg', errText(e), true); });
+};
+$('#dr-kode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#dr-masuk').click(); });
 $('#lg-absen').onclick = function (e) { e.preventDefault(); show('absen'); };
 $('#logout').onclick = function () {
   if (PW.indexOf('STOK:') === 0) {   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
@@ -830,12 +859,12 @@ $('#logout').onclick = function () {
     if (uid) simpan('local', 'tc_trust_' + uid, null);
     stokApi('logout', { token: PW.slice(5) }).catch(function () {});
     simpan('session', 'tc_token', null);
-    PW = ''; ROLE = '';
+    PW = ''; ROLE = ''; if (window.TCDock) TCDock.peran('');
     location.href = 'https://tablespecialtycoffee.github.io/';
     return;
   }
-  PW = ''; ROLE = '';
-  try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (e) {}
+  PW = ''; ROLE = ''; AKUN = '';
+  try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); localStorage.removeItem('tc_fin_dar'); } catch (e) {}
   tampilPeran(); show('absen');
 };
 
@@ -1257,38 +1286,6 @@ $('#kr-save').onclick = function () {
     say('#kr-msg', 'Data karyawan tersimpan.');
     $('#kr-reset').onclick(); loadKaryawan();
   }).catch(function (e) { say('#kr-msg', errText(e), true); });
-};
-
-// ---------- shift ----------
-function loadKaryawanOpsi() {
-  return call('listKaryawan').then(function (list) {
-    KARYAWAN = list;
-    $('#sf-kar').innerHTML = list.filter(function (k) { return k.aktif === 'YA'; })
-      .map(function (k) { return '<option value="' + esc(k.karyawan_id) + '">' + esc(k.nama) + '</option>'; }).join('');
-  });
-}
-function loadShift() {
-  $('#sf-tgl').value = $('#sf-tgl').value || hariIni();
-  $('#sf-ym').value = $('#sf-ym').value || bulanIni();
-  return call('listShift', { ym: $('#sf-ym').value }).then(function (list) {
-    $('#sf-list').innerHTML = list.length ? '<table><tr><th>Tanggal</th><th>Nama</th><th>Shift</th><th>Jam</th><th></th></tr>' +
-      list.map(function (s) {
-        return '<tr><td>' + esc(tglPanjang(s.tanggal)) + '</td><td>' + esc(s.nama) + '</td><td>' + esc(s.kode_shift) + '</td><td>' +
-          esc(s.jam_mulai) + '–' + esc(s.jam_selesai) + '</td><td class="r"><button class="btn quiet" onclick="hapusShift(\'' + s.shift_id + '\')">Hapus</button></td></tr>';
-      }).join('') + '</table>' : kosong('Belum ada jadwal di bulan ini.');
-  });
-}
-$('#sf-ym').onchange = loadShift;
-$('#sf-save').onclick = function () {
-  call('simpanShift', {
-    tanggal: $('#sf-tgl').value, karyawan_id: $('#sf-kar').value, kode_shift: $('#sf-kode').value,
-    jam_mulai: $('#sf-mulai').value, jam_selesai: $('#sf-selesai').value
-  }).then(function () { say('#sf-msg', 'Shift ditambahkan.'); loadShift(); })
-    .catch(function (e) { say('#sf-msg', errText(e), true); });
-};
-window.hapusShift = function (id) {
-  if (!confirm('Hapus jadwal shift ini?')) return;
-  call('hapusShift', { shift_id: id }).then(loadShift).catch(function (e) { alert(errText(e)); });
 };
 
 // ---------- rekap absensi ----------
@@ -1722,6 +1719,7 @@ tampilPeran();
 // Tautan langsung dari portal, contoh .../keuangan/#kasharian (menu yang belum login diarahkan ke Masuk dulu).
 (function () {
   var t = (location.hash || '').replace('#', '');
+  if (t === 'darurat' && !PW) { show('darurat'); return; }
   var tujuan = t && (LOAD[t] || t === 'absen') ? t : 'absen';
   if (PW) { show(tujuan); return; }
   // belum ada kata sandi tersimpan: coba akun Table Coffee dari portal
@@ -1731,5 +1729,6 @@ tampilPeran();
   });
 })();
 </script>
+<script src="https://tablespecialtycoffee.github.io/dock.js"></script>
 </body>
 </html>
