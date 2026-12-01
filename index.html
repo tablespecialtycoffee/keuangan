@@ -84,6 +84,7 @@ input[type=file]{padding:9px;background:transparent;border-style:dashed}
 .btn{appearance:none;border:0;cursor:pointer;font:600 15px/1 var(--text);padding:13px 18px;border-radius:10px;
   background:var(--bean);color:var(--bean-ink);min-height:46px}
 .btn:hover{filter:brightness(1.07)}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .link{color:var(--bean);font-weight:500;text-underline-offset:3px}
@@ -237,12 +238,16 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
   <section id="tab-login" hidden>
     <div class="login">
       <h1>Masuk</h1>
-      <p class="lede" id="lg-tujuan">Bagian ini untuk pemilik dan admin finance.</p>
-      <div class="field"><label for="lg-pw">Kata sandi</label>
-        <input id="lg-pw" type="password" autocomplete="current-password"></div>
-      <button class="btn" id="lg-btn">Masuk</button>
+      <p class="lede" id="lg-tujuan">Bagian ini untuk manager dan owner.</p>
+      <a class="btn" id="lg-portal" href="https://tablespecialtycoffee.github.io/">Masuk dengan akun Table Coffee</a>
       <div class="msg" id="lg-msg"></div>
-      <p class="muted" style="margin-top:18px">Bukan pemilik atau admin? <a class="link" href="#absen" id="lg-absen">Kembali ke Absen</a></p>
+      <details class="lg-cadangan" style="margin-top:18px">
+        <summary class="muted">Pakai kata sandi keuangan (cadangan)</summary>
+        <div class="field"><label for="lg-pw">Kata sandi</label>
+          <input id="lg-pw" type="password" autocomplete="current-password"></div>
+        <button class="btn quiet" id="lg-btn">Masuk dengan kata sandi</button>
+      </details>
+      <p class="muted" style="margin-top:18px">Staf? <a class="link" href="#absen" id="lg-absen">Buka Absen</a></p>
     </div>
   </section>
 
@@ -652,13 +657,14 @@ var tglPanjang = function (ymd) {
 };
 var PW = '';
 var ROLE = '';
+var AKUN = '';   // nama dari akun Table Coffee (masuk lewat portal)
 // Masuk sekali: tanda masuk (bukan kata sandi) disimpan di HP 180 hari.
 try { PW = localStorage.getItem('tc_fin_tok') || ''; ROLE = localStorage.getItem('tc_fin_role') || ''; sessionStorage.removeItem('tc_fin_pw'); } catch (e) {}
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
   $('#who').hidden = !PW;
   document.body.classList.toggle('masuk', !!PW);
-  $('#who-role').textContent = ROLE === 'pemilik' ? 'Masuk sebagai pemilik' : 'Masuk sebagai admin finance';
+  $('#who-role').textContent = (AKUN ? AKUN + ' · ' : '') + (ROLE === 'pemilik' ? 'owner' : 'manager');
 }
 var KARYAWAN = [];
 
@@ -666,12 +672,49 @@ var KARYAWAN = [];
 var API_URL = 'https://script.google.com/macros/s/AKfycbx3DGy80wCEwyLe9HDK6v8mfYf-22Tw-TKizB_OwQDLwRRUQ4KztpUgtj_oVuMG-K93/exec';
 function call(action, data) {
   return callServer(action, data).catch(function (e) {
+    // sesi akun Table Coffee habis (6 jam): perpanjang sekali dengan tanda HP, lalu ulangi
+    if (/Sesi masuk sudah tidak berlaku/.test(errText(e)) && PW.indexOf('STOK:') === 0 && !(data && data.__ulang)) {
+      return masukAkun(true).then(function () { return callServer(action, Object.assign({ __ulang: 1 }, data || {})); });
+    }
+    throw e;
+  }).catch(function (e) {
     if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) {   // kata sandi diganti / tanda masuk kedaluwarsa
       PW = ''; ROLE = '';
       try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (x) {}
       tampilPeran(); show(show.tujuan || 'bon');
     }
     throw e;
+  });
+}
+// ---------- satu akun: sesi aplikasi stok ----------
+var STOK_API = 'https://script.google.com/macros/s/AKfycbyDcfAm8ui9Q0sKEO9sqaptizPboK-Ctcga_zR-N7YoPtoHeZUHPJjAk9rUE6dsvBQh/exec';
+function simpan(kind, k, v) { try { var st = window[kind + 'Storage']; if (v == null) st.removeItem(k); else st.setItem(k, v); } catch (e) {} }
+function ambil(kind, k) { try { return window[kind + 'Storage'].getItem(k); } catch (e) { return null; } }
+function stokApi(action, payload) {
+  return fetch(STOK_API, { method: 'POST', body: JSON.stringify({ action: action, payload: payload }), credentials: 'omit' })
+    .then(function (res) { return res.json(); })
+    .then(function (r) { if (!r.ok) { var e = new Error(r.error); e.code = r.code; throw e; } return r.data; });
+}
+// Token sesi aplikasi stok: dari tab ini, atau buka lagi dengan tanda HP (tanpa PIN).
+function sesiStok(baru) {
+  var t = !baru && ambil('session', 'tc_token');
+  if (t) return Promise.resolve(t);
+  var uid = ambil('local', 'tc_last_user'), trust = uid && ambil('local', 'tc_trust_' + uid);
+  if (!trust) return Promise.reject(new Error('belum masuk'));
+  return stokApi('resume', { user_id: uid, trust: trust }).then(function (d) {
+    simpan('local', 'tc_trust_' + uid, d.trust); simpan('session', 'tc_token', d.token);
+    AKUN = d.user.name;
+    return d.token;
+  });
+}
+function masukAkun(baru) {
+  return sesiStok(baru).then(function (t) {
+    return callServer('login', { pw: 'STOK:' + t }).then(function (r) {
+      PW = 'STOK:' + t; ROLE = r.role;
+      simpan('local', 'tc_fin_tok', null); simpan('local', 'tc_fin_role', null);   // tidak perlu kata sandi lama lagi
+      tampilPeran();
+      return r;
+    });
   });
 }
 function callServer(action, data) {
@@ -793,6 +836,15 @@ $('#lg-btn').onclick = function () {
   }).catch(function (e) { PW = ''; say('#lg-msg', errText(e), true); });
 };
 $('#logout').onclick = function () {
+  if (PW.indexOf('STOK:') === 0) {   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
+    var uid = ambil('local', 'tc_last_user');
+    if (uid) simpan('local', 'tc_trust_' + uid, null);
+    stokApi('logout', { token: PW.slice(5) }).catch(function () {});
+    simpan('session', 'tc_token', null);
+    PW = ''; ROLE = '';
+    location.href = 'https://tablespecialtycoffee.github.io/';
+    return;
+  }
   PW = ''; ROLE = '';
   try { localStorage.removeItem('tc_fin_tok'); localStorage.removeItem('tc_fin_role'); } catch (e) {}
   tampilPeran(); show('absen');
@@ -1682,7 +1734,13 @@ tampilPeran();
 // Tautan langsung dari portal, contoh .../keuangan/#kasharian (menu yang belum login diarahkan ke Masuk dulu).
 (function () {
   var t = (location.hash || '').replace('#', '');
-  show(t && (LOAD[t] || t === 'absen') ? t : 'absen');
+  var tujuan = t && (LOAD[t] || t === 'absen') ? t : 'absen';
+  if (PW) { show(tujuan); return; }
+  // belum ada kata sandi tersimpan: coba akun Table Coffee dari portal
+  masukAkun(false).then(function () { show(tujuan === 'absen' && t !== 'absen' ? 'bon' : tujuan); }, function (e) {
+    show(tujuan);
+    if (e && e.message && !/belum masuk/.test(e.message)) say('#lg-msg', errText(e), true);
+  });
 })();
 </script>
 </body>
