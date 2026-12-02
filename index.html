@@ -218,6 +218,11 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
 .om-target-row{display:flex;gap:8px}
 .om-target-row input{flex:1;min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.saya{display:grid;gap:8px;justify-items:center;margin:8px 0 18px;padding:18px;border:1px solid var(--line,#E2D9CA);border-radius:16px;width:100%;max-width:340px;box-sizing:border-box}
+.saya-nama{font-size:20px;font-weight:700;margin:0}.saya-st{margin:0;opacity:.8}
+.saya .btn{width:100%;min-height:52px;font-size:17px}
+.pakai-pin{width:100%;max-width:340px}.pakai-pin summary{cursor:pointer;text-align:center;padding:10px;font-weight:600}
+.pakai-pin[open] summary{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -278,6 +283,14 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
     <div class="kiosk">
       <h1>Absen</h1>
       <div class="clock" id="ab-clock"></div>
+      <div class="saya" id="ab-saya" hidden>
+        <p class="saya-nama" id="ab-saya-nama"></p>
+        <p class="saya-st" id="ab-saya-st"></p>
+        <button class="btn" id="ab-saya-btn" type="button"></button>
+        <div class="result" id="ab-saya-msg" aria-live="polite"></div>
+      </div>
+      <details class="pakai-pin" id="ab-pinbox" open>
+      <summary id="ab-pin-sum">HP bersama? Absen pakai PIN</summary>
       <input id="ab-pin" type="hidden">
       <div class="pin-display" id="ab-dots" aria-live="polite" aria-label="PIN"></div>
       <div class="pad" id="ab-pad">
@@ -291,6 +304,7 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
         <button class="btn out" data-absen="keluar">Absen keluar</button>
       </div>
       <div class="result" id="ab-msg" aria-live="polite"></div>
+      </details>
     </div>
   </section>
 
@@ -666,6 +680,7 @@ try { var dar = localStorage.getItem('tc_fin_dar') || ''; if (dar && Number(dar.
 var DI_PAGES = location.hostname === 'tablespecialtycoffee.github.io', PORTAL_URL = 'https://tablespecialtycoffee.github.io/';
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
+  document.querySelector('.rail nav').hidden = !PW;
   if (window.TCDock && ROLE) TCDock.peran(ROLE === 'pemilik' ? 'owner' : 'manager');
   $('#who').hidden = !PW;
   document.body.classList.toggle('masuk', !!PW);
@@ -808,6 +823,7 @@ function show(tab) {
   show.tujuan = tujuan;
   window.scrollTo(0, 0);
   bannerMuat(null);
+  if (tab === 'absen') muatAbsenSaya();
   if (tab !== 'login' && tab !== 'absen' && LOAD[tab]) LOAD[tab]().catch(function (e) { bannerMuat(tab, errText(e)); });
   if (tab === 'login') {
     var btn = document.querySelector('nav button[data-tab="' + tujuan + '"]');
@@ -857,7 +873,8 @@ $('#dr-masuk').onclick = function () {
 $('#dr-kode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#dr-masuk').click(); });
 $('#lg-absen').onclick = function (e) { e.preventDefault(); show('absen'); };
 $('#logout').onclick = function () {
-  if (PW.indexOf('STOK:') === 0) {   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
+  if (PW.indexOf('STOK:') === 0) {
+    if (!confirm('Keluar dari HP ini? Masuk lagi nanti perlu PIN dan kode email.')) return;   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
     var uid = ambil('local', 'tc_last_user');
     if (uid) simpan('local', 'tc_trust_' + uid, null);
     stokApi('logout', { token: PW.slice(5) }).catch(function () {});
@@ -892,6 +909,45 @@ document.addEventListener('keydown', function (e) {
   if (/^\d$/.test(e.key) && $('#ab-pin').value.length < 6) { $('#ab-pin').value += e.key; gambarPin(); }
   else if (e.key === 'Backspace') { $('#ab-pin').value = $('#ab-pin').value.slice(0, -1); gambarPin(); }
 });
+// Absen sekali ketuk dengan akun sendiri (yang sudah masuk di portal). PIN tetap untuk HP bersama.
+var ABS = { st: null };
+function absenSaya(mode) {
+  return sesiStok(false).catch(function () { return Promise.reject(new Error('belum masuk')); })
+    .then(function (t) { return callServer('absenAkun', { stok: t, mode: mode }); })
+    .catch(function (e) {   // token lama: ambil ulang dengan tanda HP sekali
+      if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) return sesiStok(true).then(function (t) { return callServer('absenAkun', { stok: t, mode: mode }); });
+      throw e;
+    });
+}
+function gambarAbsenSaya(r) {
+  ABS.st = r.status;
+  $('#ab-saya').hidden = false;
+  $('#ab-pinbox').open = false; $('#ab-pin-sum').textContent = 'HP bersama? Absen pakai PIN'; $('#ab-saya-btn').hidden = false;
+  $('#ab-saya-nama').textContent = r.nama;
+  $('#ab-saya-st').textContent = r.status === 'masuk' ? 'Sudah absen masuk pukul ' + r.jam_masuk + '.' :
+    r.status === 'selesai' ? 'Absen hari ini selesai (keluar ' + r.jam_keluar + ').' : 'Belum absen hari ini.';
+  var b = $('#ab-saya-btn');
+  b.textContent = r.status === 'masuk' ? 'Absen keluar' : 'Absen masuk';
+  b.classList.toggle('out', r.status === 'masuk');
+}
+function muatAbsenSaya() {
+  absenSaya('cek').then(gambarAbsenSaya).catch(function (e) {
+    if (/belum masuk/.test(errText(e))) { $('#ab-saya').hidden = true; $('#ab-pinbox').open = true; $('#ab-pin-sum').textContent = 'Absen pakai PIN'; return; }
+    $('#ab-saya').hidden = false; $('#ab-saya-nama').textContent = 'Absen dengan akun Anda'; $('#ab-saya-st').textContent = '';
+    $('#ab-saya-btn').hidden = true; say('#ab-saya-msg', errText(e), true); $('#ab-pinbox').open = true;
+  });
+}
+$('#ab-saya-btn').onclick = function () {
+  var b = this, mode = ABS.st === 'masuk' ? 'keluar' : 'masuk';
+  if (b.disabled) return;
+  b.disabled = true; say('#ab-saya-msg', 'Mengirim\u2026');
+  absenSaya(mode).then(function (r) {
+    var t = 'Absen ' + r.mode + ' tercatat pukul ' + r.jam + '.';
+    if (r.menit_kerja != null) t += ' Lama kerja ' + Math.floor(r.menit_kerja / 60) + ' jam ' + (r.menit_kerja % 60) + ' menit.';
+    say('#ab-saya-msg', t);
+    return absenSaya('cek').then(gambarAbsenSaya);
+  }).catch(function (e) { say('#ab-saya-msg', errText(e), true); }).then(function () { b.disabled = false; });
+};
 document.querySelectorAll('[data-absen]').forEach(function (b) {
   b.onclick = function () {
     var pin = $('#ab-pin').value.trim();
