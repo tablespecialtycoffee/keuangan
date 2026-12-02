@@ -931,6 +931,10 @@ function gambarAbsenSaya(r) {
   b.classList.toggle('out', r.status === 'masuk');
 }
 function muatAbsenSaya() {
+  if (ambil('local', 'tc_token') || ambil('local', 'tc_last_user')) {   // ada akun di HP ini: tampilkan kartu sambil memeriksa
+    $('#ab-saya').hidden = false; $('#ab-pinbox').open = false; $('#ab-saya-btn').hidden = true;
+    $('#ab-saya-nama').textContent = 'Absen dengan akun Anda'; $('#ab-saya-st').textContent = 'Memeriksa…'; say('#ab-saya-msg', '');
+  }
   absenSaya('cek').then(gambarAbsenSaya).catch(function (e) {
     if (/belum masuk/.test(errText(e))) { $('#ab-saya').hidden = true; $('#ab-pinbox').open = true; $('#ab-pin-sum').textContent = 'Absen pakai PIN'; return; }
     $('#ab-saya').hidden = false; $('#ab-saya-nama').textContent = 'Absen dengan akun Anda'; $('#ab-saya-st').textContent = '';
