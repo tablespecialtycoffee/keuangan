@@ -221,6 +221,8 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
+<div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Keuangan…</span></div>
+
 <div class="app">
   <aside class="rail">
     <div class="brand"><a href="https://tablespecialtycoffee.github.io/" title="Ke halaman awal" style="color:inherit;text-decoration:none"><span class="mk" aria-hidden="true"></span><span>Table Coffee<small>Buku kas</small></span></a></div>
@@ -700,12 +702,12 @@ function stokApi(action, payload) {
 }
 // Token sesi aplikasi stok: dari tab ini, atau buka lagi dengan tanda HP (tanpa PIN).
 function sesiStok(baru) {
-  var t = !baru && ambil('session', 'tc_token');
+  var t = !baru && ambil('local', 'tc_token');
   if (t) return Promise.resolve(t);
   var uid = ambil('local', 'tc_last_user'), trust = uid && ambil('local', 'tc_trust_' + uid);
   if (!trust) return Promise.reject(new Error('belum masuk'));
   return stokApi('resume', { user_id: uid, trust: trust }).then(function (d) {
-    simpan('local', 'tc_trust_' + uid, d.trust); simpan('session', 'tc_token', d.token);
+    simpan('local', 'tc_trust_' + uid, d.trust); simpan('local', 'tc_token', d.token);
     AKUN = d.user.name;
     return d.token;
   });
@@ -810,10 +812,11 @@ function show(tab) {
   if (tab === 'login') {
     var btn = document.querySelector('nav button[data-tab="' + tujuan + '"]');
     $('#lg-tujuan').textContent = btn && tujuan !== 'login' ? 'Masuk untuk membuka ' + btn.textContent.trim() + '.' : 'Bagian ini untuk pemilik dan admin finance.';
-    var adaSesi = ambil('session', 'tc_token') || (ambil('local', 'tc_last_user') && ambil('local', 'tc_trust_' + ambil('local', 'tc_last_user')));
+    var adaSesi = ambil('local', 'tc_token') || (ambil('local', 'tc_last_user') && ambil('local', 'tc_trust_' + ambil('local', 'tc_last_user')));
     if (tujuan === 'darurat') { $('#lg-dar').open = true; $('#lg-tujuan').textContent = 'Masuk darurat dengan kode email.'; }
-    else if (DI_PAGES && !adaSesi) { location.replace(PORTAL_URL + '?ke=' + encodeURIComponent(location.pathname + '#' + (tujuan || 'bon'))); return; }   // satu login: masuk di portal
+    else if (DI_PAGES) { location.replace(PORTAL_URL + (adaSesi ? '' : '?ke=' + encodeURIComponent(location.pathname + '#' + (tujuan || 'bon')))); return; }   // satu login: tidak ada layar masuk di sini
   }
+  var m = document.getElementById('membuka'); if (m) m.remove();
   var aktif = document.querySelector('nav [data-tab].on');
   if (aktif && aktif.scrollIntoView) aktif.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -858,7 +861,7 @@ $('#logout').onclick = function () {
     var uid = ambil('local', 'tc_last_user');
     if (uid) simpan('local', 'tc_trust_' + uid, null);
     stokApi('logout', { token: PW.slice(5) }).catch(function () {});
-    simpan('session', 'tc_token', null);
+    simpan('local', 'tc_token', null);
     PW = ''; ROLE = ''; if (window.TCDock) TCDock.peran('');
     location.href = 'https://tablespecialtycoffee.github.io/';
     return;
@@ -1723,7 +1726,9 @@ tampilPeran();
   var tujuan = t && (LOAD[t] || t === 'absen') ? t : 'absen';
   if (PW) { show(tujuan); return; }
   // belum ada kata sandi tersimpan: coba akun Table Coffee dari portal
-  masukAkun(false).then(function () { show(tujuan === 'absen' && t !== 'absen' ? 'bon' : tujuan); }, function (e) {
+  var buka = function () { show(tujuan === 'absen' && t !== 'absen' ? 'bon' : tujuan); };
+  masukAkun(false).catch(function (e) { if (/belum masuk|staf/i.test(errText(e))) throw e; return masukAkun(true); }).then(buka, function (e) {
+    if (DI_PAGES && /staf/i.test(errText(e))) { if (t === 'absen') show('absen'); else location.replace(PORTAL_URL); return; }   // staf: Keuangan tidak ada di menunya
     show(tujuan);
     if (e && e.message && !/belum masuk/.test(e.message)) say('#lg-msg', errText(e), true);
   });
