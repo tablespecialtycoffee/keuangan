@@ -308,12 +308,31 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
     </div>
   </section>
 
+  <!-- KIRIM BON: satu pintu bon untuk semua akun (staf juga) -->
+  <section id="tab-kirimbon" hidden>
+    <div class="kiosk">
+      <h1>Kirim bon</h1>
+      <p class="lede" style="text-align:center">Foto bon saat barang datang. Bon bahan dicek manager di Stok, lalu otomatis masuk Bon &amp; hutang.</p>
+      <div class="field" style="width:100%;max-width:340px"><label for="kb-kat">Jenis bon</label><select id="kb-kat"><option value="BAHAN">Bahan (barang masuk stok)</option><option value="OPERASIONAL">Operasional</option><option value="PERALATAN">Peralatan</option><option value="LAINNYA">Lainnya</option></select></div>
+      <div class="field" style="width:100%;max-width:340px"><label for="kb-note">Catatan (boleh kosong)</label><input id="kb-note" maxlength="150" placeholder="contoh: belanja pasar pagi"></div>
+      <input id="kb-cam" type="file" accept="image/*" capture="environment" hidden>
+      <input id="kb-file" type="file" accept="image/*,application/pdf" hidden>
+      <div style="display:grid;gap:10px;width:100%;max-width:340px">
+        <label class="btn big" for="kb-cam" style="text-align:center">Foto bon</label>
+        <label class="btn quiet" for="kb-file" style="text-align:center">Pilih dari galeri</label>
+      </div>
+      <p class="muted" style="max-width:340px;text-align:center">Letakkan bon rata, cahaya terang, seluruh bon masuk foto.</p>
+      <div class="result" id="kb-msg" aria-live="polite"></div>
+    </div>
+  </section>
+
   <!-- BON & HUTANG -->
   <section id="tab-bon" hidden>
     <h1>Bon &amp; hutang</h1>
     <p class="lede">Foto bon saat barang datang. Bayar sebelum jatuh tempo, dan unggah bukti transfernya.</p>
 
     <div class="block capture">
+      <div class="field" style="flex-basis:100%;max-width:340px"><label for="bn-kat">Jenis bon</label><select id="bn-kat"><option value="BAHAN">Bahan (barang masuk stok)</option><option value="OPERASIONAL">Operasional</option><option value="PERALATAN">Peralatan</option><option value="LAINNYA">Lainnya</option></select></div>
       <input id="bn-cam" type="file" accept="image/*" capture="environment" hidden>
       <input id="bn-file" type="file" accept="image/*,application/pdf" hidden>
       <label class="btn big" for="bn-cam">Foto bon baru</label>
@@ -812,7 +831,7 @@ var LOAD = {
 };
 function show(tab) {
   var tujuan = tab;
-  if (tab !== 'absen' && !PW) tab = 'login';
+  if (tab !== 'absen' && tab !== 'kirimbon' && !PW) tab = 'login';
   var kini = { bondetail: 'bon', slip: 'gaji' }[tujuan] || tujuan, tb = document.querySelector('nav button[data-tab="' + kini + '"]');
   if (tb) show.grp = tb.dataset.g;
   document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === kini); b.classList.toggle('ingrp', b.dataset.g === show.grp); });
@@ -824,7 +843,7 @@ function show(tab) {
   window.scrollTo(0, 0);
   bannerMuat(null);
   if (tab === 'absen') muatAbsenSaya();
-  if (tab !== 'login' && tab !== 'absen' && LOAD[tab]) LOAD[tab]().catch(function (e) { bannerMuat(tab, errText(e)); });
+  if (tab !== 'login' && tab !== 'absen' && tab !== 'kirimbon' && LOAD[tab]) LOAD[tab]().catch(function (e) { bannerMuat(tab, errText(e)); });
   if (tab === 'login') {
     var btn = document.querySelector('nav button[data-tab="' + tujuan + '"]');
     $('#lg-tujuan').textContent = btn && tujuan !== 'login' ? 'Masuk untuk membuka ' + btn.textContent.trim() + '.' : 'Bagian ini untuk pemilik dan admin finance.';
@@ -856,7 +875,7 @@ document.querySelectorAll('nav .grps button').forEach(function (b) {   // kelomp
   b.addEventListener('click', function () { var g = b.dataset.g; show((show.akhir && show.akhir[g]) || document.querySelector('nav [data-tab][data-g="' + g + '"]').dataset.tab); });
 });
 // tautan dari bar bawah (#absen, #bon) saat halaman sudah terbuka
-window.addEventListener('hashchange', function () { var t = location.hash.replace('#', ''); if (LOAD[t] || t === 'absen') show(t); });
+window.addEventListener('hashchange', function () { var t = location.hash.replace('#', ''); if (LOAD[t] || t === 'absen' || t === 'kirimbon') show(t); });
 $('#dr-kirim').onclick = function () {
   var b = this; b.disabled = true;
   callServer('kodeDarurat', {}).then(function (d) {
@@ -1024,10 +1043,40 @@ function kirimFoto(input) {
   input.value = '';
   if (!f) return;
   say('#bn-msg', 'Mengunggah dan membaca bon. Tunggu 10–30 detik...');
-  prepFile(f, true).then(function (berkas) { return call('fotoBon', { file: berkas }); })
-    .then(function (d) { $('#bn-msg').textContent = ''; show('bondetail'); isiDetail(d); })
+  prepFile(f, true).then(function (berkas) { return call('fotoBon', { file: berkas, kategori: $('#bn-kat').value }); })
+    .then(function (d) {
+      if (d.dikirim_stok) { say('#bn-msg', pesanBonStok(d)); return; }
+      $('#bn-msg').textContent = ''; show('bondetail'); isiDetail(d);
+    })
     .catch(function (e) { say('#bn-msg', errText(e), true); });
 }
+function pesanBonStok(d) {
+  return 'Bon terkirim ke Stok (' + d.bon_id + '): ' + d.baris + ' baris terbaca, ' + d.cocok + ' cocok otomatis' +
+    (d.total_terbaca ? ', total ' + rp(d.total_terbaca) : '') + '. Manager mengecek barangnya di Stok › Barang Masuk; setelah dikonfirmasi, bon otomatis muncul di Bon & hutang.' +
+    (d.peringatan ? ' Catatan: ' + d.peringatan : '');
+}
+// Kirim bon (semua akun): pakai sesi akun Table Coffee, tanpa perlu akses Keuangan
+function kirimBonAkun(input) {
+  var f = input.files[0];
+  input.value = '';
+  if (!f) return;
+  var kat = $('#kb-kat').value;
+  say('#kb-msg', 'Mengunggah dan membaca bon. Tunggu 10\u201330 detik\u2026');
+  sesiStok(false).catch(function () { throw new Error('Masuk dulu di halaman awal Table Coffee.'); }).then(function (t) {
+    return prepFile(f, true).then(function (berkas) {
+      var kirim = function (tok) { return callServer('kirimBonStaf', { stok: tok, kategori: kat, file: berkas, catatan: $('#kb-note').value }); };
+      return kirim(t).catch(function (e) {
+        if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) return sesiStok(true).then(kirim);
+        throw e;
+      });
+    });
+  }).then(function (d) {
+    $('#kb-note').value = '';
+    say('#kb-msg', d.dikirim_stok ? pesanBonStok(d) : 'Bon ' + d.bon_id + ' tersimpan di Keuangan dan menunggu dicek manager.');
+  }).catch(function (e) { say('#kb-msg', errText(e), true); });
+}
+$('#kb-cam').onchange = function () { kirimBonAkun(this); };
+$('#kb-file').onchange = function () { kirimBonAkun(this); };
 $('#bn-cam').onchange = function () { kirimFoto(this); };
 $('#bn-file').onchange = function () { kirimFoto(this); };
 window.salinRek = function (no, el) {
@@ -1783,12 +1832,12 @@ tampilPeran();
 (function () {
   var t = (location.hash || '').replace('#', '');
   if (t === 'darurat' && !PW) { show('darurat'); return; }
-  var tujuan = t && (LOAD[t] || t === 'absen') ? t : 'absen';
+  var tujuan = t && (LOAD[t] || t === 'absen' || t === 'kirimbon') ? t : 'absen';
   if (PW) { show(tujuan); return; }
   // belum ada kata sandi tersimpan: coba akun Table Coffee dari portal
   var buka = function () { show(tujuan === 'absen' && t !== 'absen' ? 'bon' : tujuan); };
   masukAkun(false).catch(function (e) { if (/belum masuk|staf/i.test(errText(e))) throw e; return masukAkun(true); }).then(buka, function (e) {
-    if (DI_PAGES && /staf/i.test(errText(e))) { if (t === 'absen') show('absen'); else location.replace(PORTAL_URL); return; }   // staf: Keuangan tidak ada di menunya
+    if (DI_PAGES && /staf/i.test(errText(e))) { if (t === 'absen' || t === 'kirimbon') show(t); else location.replace(PORTAL_URL); return; }   // staf: Keuangan tidak ada di menunya
     show(tujuan);
     if (e && e.message && !/belum masuk/.test(e.message)) say('#lg-msg', errText(e), true);
   });
