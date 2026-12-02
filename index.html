@@ -681,7 +681,7 @@ var DI_PAGES = location.hostname === 'tablespecialtycoffee.github.io', PORTAL_UR
 function OWNER() { return ROLE === 'pemilik'; }
 function tampilPeran() {
   document.querySelector('.rail nav').hidden = !PW;
-  if (window.TCDock && ROLE) TCDock.peran(ROLE === 'pemilik' ? 'owner' : 'manager');
+  if (window.TCDock && ROLE && ambil('local', 'tc_peran') !== 'keuangan') TCDock.peran(ROLE === 'pemilik' ? 'owner' : 'manager');
   $('#who').hidden = !PW;
   document.body.classList.toggle('masuk', !!PW);
   $('#who-role').textContent = (AKUN ? AKUN + ' · ' : '') + (ROLE === 'pemilik' ? 'owner' : 'manager');
