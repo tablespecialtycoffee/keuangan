@@ -313,7 +313,7 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
   <section id="tab-kirimbon" hidden>
     <div class="kiosk">
       <h1>Kirim bon</h1>
-      <p class="lede" style="text-align:center">Foto bon saat barang datang. Bon bahan dicek manager di Stok, lalu otomatis masuk Bon &amp; hutang.</p>
+      <p class="lede" style="text-align:center">Foto bon saat barang datang. Bon langsung tercatat; manager mengecek barangnya di Stok.</p>
       <div class="field" style="width:100%;max-width:340px"><label for="kb-kat">Jenis bon</label><select id="kb-kat"><option value="BAHAN">Bahan (barang masuk stok)</option><option value="OPERASIONAL">Operasional</option><option value="PERALATAN">Peralatan</option><option value="LAINNYA">Lainnya</option></select></div>
       <div class="field" style="width:100%;max-width:340px"><label for="kb-note">Catatan (boleh kosong)</label><input id="kb-note" maxlength="150" placeholder="contoh: belanja pasar pagi"></div>
       <input id="kb-cam" type="file" accept="image/*" capture="environment" hidden>
@@ -342,6 +342,11 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
       <div class="msg" id="bn-msg" aria-live="polite"></div>
     </div>
 
+    <div class="block" id="bn-setelan" hidden>
+      <label class="check" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="bn-langsung" style="margin-top:3px">
+        <span><b>Bon langsung masuk hutang</b><br><span class="muted">Bon yang difoto langsung tercatat sebagai hutang tanpa menunggu konfirmasi. Pemilik tetap bisa mengubah atau membatalkannya. Bon bahan tetap dicek manager di Stok supaya stok bertambah.</span></span></label>
+      <div class="msg" id="bn-setelan-msg" aria-live="polite"></div>
+    </div>
     <div class="block" id="bn-sum"></div>
 
     <div class="panel paybar" id="bn-multi" hidden>
@@ -428,6 +433,7 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
         <div class="row-actions" id="bd-actions" style="margin-top:14px">
           <button class="btn" id="bd-konf">Konfirmasi bon</button>
           <button class="btn quiet" id="bd-draft">Simpan draf</button>
+          <button class="btn" id="bd-ubah" hidden>Simpan perubahan</button>
           <button class="btn quiet" id="bd-ulang" title="Baca ulang teks foto dengan pembaca terbaru. Isian yang belum disimpan akan ditimpa.">Baca ulang dari foto</button>
         </div>
         <div class="msg" id="bd-msg"></div>
@@ -1047,14 +1053,17 @@ function kirimFoto(input) {
   say('#bn-msg', 'Mengunggah dan membaca bon. Tunggu 10–30 detik...');
   prepFile(f, true).then(function (berkas) { return call('fotoBon', { file: berkas, kategori: $('#bn-kat').value }); })
     .then(function (d) {
-      if (d.dikirim_stok) { say('#bn-msg', pesanBonStok(d)); return; }
+      if (d.dikirim_stok) { say('#bn-msg', pesanBonStok(d)); loadBon(); return; }
       $('#bn-msg').textContent = ''; show('bondetail'); isiDetail(d);
     })
     .catch(function (e) { say('#bn-msg', errText(e), true); });
 }
 function pesanBonStok(d) {
-  return 'Bon terkirim ke Stok (' + d.bon_id + '): ' + d.baris + ' baris terbaca, ' + d.cocok + ' cocok otomatis' +
-    (d.total_terbaca ? ', total ' + rp(d.total_terbaca) : '') + '. Manager mengecek barangnya di Stok › Barang Masuk; setelah dikonfirmasi, bon otomatis muncul di Bon & hutang.' +
+  var hutang = d.hutang && d.hutang.status === 'BELUM_DIBAYAR';
+  return 'Bon terkirim (' + d.bon_id + '): ' + d.baris + ' barang terbaca, ' + d.cocok + ' cocok otomatis' +
+    (d.total_terbaca ? ', total ' + rp(d.total_terbaca) : '') + '. ' +
+    (hutang ? 'Sudah masuk Bon & hutang. Manager mengecek barangnya di Stok › Barang Masuk supaya stok bertambah.'
+            : 'Manager mengecek barangnya di Stok › Barang Masuk; setelah dikonfirmasi, bon otomatis muncul di Bon & hutang.') +
     (d.peringatan ? ' Catatan: ' + d.peringatan : '');
 }
 // Kirim bon (semua akun): pakai sesi akun Table Coffee, tanpa perlu akses Keuangan
@@ -1074,7 +1083,7 @@ function kirimBonAkun(input) {
     });
   }).then(function (d) {
     $('#kb-note').value = '';
-    say('#kb-msg', d.dikirim_stok ? pesanBonStok(d) : 'Bon ' + d.bon_id + ' tersimpan di Keuangan dan menunggu dicek manager.');
+    say('#kb-msg', d.dikirim_stok ? pesanBonStok(d) : d.status === 'BELUM_DIBAYAR' ? 'Bon ' + d.bon_id + ' tersimpan dan langsung masuk Bon & hutang.' : 'Bon ' + d.bon_id + ' tersimpan di Keuangan dan menunggu dicek manager.');
   }).catch(function (e) { say('#kb-msg', errText(e), true); });
 }
 $('#kb-cam').onchange = function () { kirimBonAkun(this); };
@@ -1144,11 +1153,13 @@ function hitungBon() {
 }
 function isiDetail(d) {
   BD = d;
-  var bisaUbah = d.status === 'MENUNGGU_KONFIRMASI';
+  var koreksi = OWNER() && (d.status === 'BELUM_DIBAYAR' || d.status === 'SEBAGIAN');
+  var bisaUbah = d.status === 'MENUNGGU_KONFIRMASI' || koreksi;
   $('#bd-load').textContent = '';
   $('#bd-body').hidden = false;
-  $('#bd-title').textContent = bisaUbah ? 'Cocokkan bon' : 'Detail bon';
-  $('#bd-lede').textContent = d.status === 'BATAL' ? 'Bon ini sudah DIBATALKAN. ' + (d.catatan_konfirmasi || '') : bisaUbah
+  $('#bd-title').textContent = koreksi ? 'Ubah bon' : bisaUbah ? 'Cocokkan bon' : 'Detail bon';
+  $('#bd-lede').textContent = d.status === 'BATAL' ? 'Bon ini sudah DIBATALKAN. ' + (d.catatan_konfirmasi || '') :
+    koreksi ? (d.langsung ? 'Bon ini langsung masuk hutang dari foto dan belum dicek. ' : 'Bon ini sudah masuk hutang. ') + 'Sebagai pemilik, Anda bisa memperbaiki isinya di bawah.' : bisaUbah
     ? 'Isi di bawah dibaca otomatis dari foto. Cocokkan dengan foto dan barang yang datang, lalu perbaiki yang salah.'
     : 'Bon ini sudah dikonfirmasi' + (d.dikonfirmasi_at ? ' (' + d.dikonfirmasi_at + ')' : '') + ' dan tidak bisa diubah lagi.';
   if (d.foto_base64) { $('#bd-img').src = 'data:' + d.foto_mime + ';base64,' + d.foto_base64; $('#bd-img').hidden = false; $('#bd-nofoto').hidden = true; }
@@ -1166,7 +1177,8 @@ function isiDetail(d) {
   $('#bd-ocr').textContent = d.ocr_text || 'Tidak ada teks yang terbaca.';
   $('#bd-msg').textContent = '';
   document.querySelectorAll('#bd-body input, #bd-body select').forEach(function (el) { el.disabled = !bisaUbah; });
-  $('#bd-add').hidden = !bisaUbah; $('#bd-actions').hidden = !bisaUbah; $('#bd-checks').hidden = !bisaUbah;
+  $('#bd-add').hidden = !bisaUbah; $('#bd-actions').hidden = !bisaUbah; $('#bd-checks').hidden = !bisaUbah || koreksi;
+  $('#bd-konf').hidden = koreksi; $('#bd-draft').hidden = koreksi; $('#bd-ulang').hidden = koreksi; $('#bd-ubah').hidden = !koreksi;
   document.querySelectorAll('#bd-lines .del').forEach(function (b) { b.hidden = !bisaUbah; });
   var bisaBatal = OWNER() && d.status !== 'BATAL' && d.status !== 'LUNAS' && d.status !== 'SEBAGIAN';
   $('#bd-batal').hidden = !bisaBatal; $('#bd-batal').open = false;
@@ -1216,7 +1228,10 @@ function simpanBon(konfirmasi) {
     bank: $('#bd-bank').value, no_rekening: $('#bd-norek').value, atas_nama: $('#bd-an').value, catatan: $('#bd-cat').value,
     konfirmasi: konfirmasi, barang_sesuai: $('#bd-brg').checked, harga_sesuai: $('#bd-hrg').checked
   }).then(function (r) {
-    if (konfirmasi) {
+    if (r.diubah) {
+      say('#bd-msg', 'Perubahan tersimpan. Total sekarang ' + rp(r.total_rp) + '.');
+      setTimeout(function () { show('bon'); }, 1200);
+    } else if (konfirmasi) {
       say('#bd-msg', 'Bon dikonfirmasi: ' + rp(r.total_rp) + '. Sekarang masuk daftar hutang.');
       setTimeout(function () { $('#bn-filter').value = 'AKTIF'; show('bon'); }, 1200);
     } else {
@@ -1225,6 +1240,7 @@ function simpanBon(konfirmasi) {
   }).catch(function (e) { say('#bd-msg', errText(e), true); });
 }
 $('#bd-konf').onclick = function () { simpanBon(true); };
+$('#bd-ubah').onclick = function () { simpanBon(false); };
 $('#bd-draft').onclick = function () { simpanBon(false); };
 $('#bd-ulang').onclick = function () {
   if (!BD || !confirm('Baca ulang bon ini? Isian barang, total, dan tanggal akan diganti hasil baca baru.')) return;
@@ -1235,12 +1251,26 @@ $('#bd-ulang').onclick = function () {
 
 var KAT = { BAHAN: 'Bahan baku', OPERASIONAL: 'Operasional', PERALATAN: 'Peralatan', LAINNYA: 'Lainnya' };
 function chipStok(b) {
+  if (b.langsung) return '<span class="chip" title="Langsung masuk hutang dari foto; total dibaca otomatis">belum dicek</span>' + (b.sumber === 'STOK' ? '<span class="chip">bahan: stok menunggu dicek</span>' : '');
   if (b.sumber !== 'STOK') return '';
   return '<span class="chip" title="' + esc(b.catatan_konfirmasi || '') + '">dari aplikasi stok</span>' +
     (/PERIKSA/.test(b.catatan_konfirmasi || '') ? '<span class="chip" style="color:var(--due);border-color:var(--due)" title="' + esc(b.catatan_konfirmasi) + '">mungkin dobel</span>' : '');
 }
+function loadSetelanBon() {
+  $('#bn-setelan').hidden = !OWNER();
+  if (!OWNER()) return;
+  call('getSetelanBon', {}).then(function (s) { $('#bn-langsung').checked = !!s.langsung; }).catch(function () {});
+}
+$('#bn-langsung').onchange = function () {
+  var on = this.checked, el = this;
+  el.disabled = true; say('#bn-setelan-msg', 'Menyimpan...');
+  call('setSetelanBon', { langsung: on }).then(function () {
+    say('#bn-setelan-msg', on ? 'Bon baru langsung masuk hutang.' : 'Bon baru menunggu konfirmasi dulu sebelum masuk hutang.');
+  }).catch(function (e) { el.checked = !on; say('#bn-setelan-msg', errText(e), true); }).then(function () { el.disabled = false; });
+};
 function loadBon() {
   loadHutang().catch(function () {});
+  loadSetelanBon();
   return call('listBon', { status: $('#bn-filter').value }).then(function (list) {
     BON_LIST = list;
     $('#bn-multi').hidden = true;
