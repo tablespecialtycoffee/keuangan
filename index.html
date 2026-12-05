@@ -1708,12 +1708,12 @@ renderGaji = function (list) {
     '<div class="ledger-head" style="margin:10px 0 16px"><div><div class="money">' + rp(kotor) + '</div><div class="k">Total gaji (biaya)</div></div>' +
     '<div><div class="money">' + rp(kotor - bersih) + '</div><div class="k">Potongan kasbon</div></div>' +
     '<div><div class="money">' + rp(bersih) + '</div><div class="k">Dibayarkan ke karyawan</div></div></div>' +
-    '<table><tr><th>Nama</th><th class="r">Hari</th><th class="r">Jam</th><th class="r">Lembur</th><th class="r">Gaji</th><th class="r">Kasbon</th><th class="r">Diterima</th><th></th></tr>' +
+    '<table><tr><th>Nama</th><th class="r">Hari</th><th class="r">Jam</th><th class="r">Lembur</th><th class="r" title="Hari cuti/izin di luar jatah, dihitung dari Aturan di aplikasi Orang &amp; shift">Potong izin</th><th class="r">Gaji</th><th class="r">Kasbon</th><th class="r">Diterima</th><th></th></tr>' +
     list.map(function (g) {
       var aksi = g.status === 'DRAFT' && !OWNER() ? '<span class="muted">Menunggu dibayar pemilik</span>' : g.status === 'DRAFT' ? '<button class="btn quiet" onclick="gajiDibayar(\'' + g.gaji_id + '\')">Tandai dibayar</button>' :
         '<span class="ok">Dibayar ' + esc(tglPanjang(g.dibayar_at)) + '</span>';
       return '<tr><td>' + esc(g.nama) + '</td><td class="r">' + g.hari_hadir + '</td><td class="r">' + g.jam_kerja +
-        '</td><td class="r">' + rp(g.lembur_rp) + '</td><td class="r">' + rp(g.total_rp) + '</td><td class="r">' + (g.kasbon_rp ? '−' + rp(g.kasbon_rp) : '–') +
+        '</td><td class="r">' + rp(g.lembur_rp) + '</td><td class="r">' + (g.potong_cuti_rp ? '−' + rp(g.potong_cuti_rp) + ' <span class="muted">(' + g.hari_potong + ' hr)</span>' : '–') + '</td><td class="r">' + rp(g.total_rp) + '</td><td class="r">' + (g.kasbon_rp ? '−' + rp(g.kasbon_rp) : '–') +
         '</td><td class="r"><b>' + rp(g.bersih_rp) + '</b></td><td class="r" style="white-space:nowrap">' + aksi +
         ' <button class="btn quiet" onclick="bukaSlip(\'' + g.gaji_id + '\')">Slip</button></td></tr>';
     }).join('') + '</table>' : kosong('Gaji periode ini belum dihitung. Tekan Hitung gaji.');
@@ -1728,7 +1728,7 @@ window.bukaSlip = function (id) {
       '<div class="r"><b>' + esc(namaBulanPanjang(s.periode)) + '</b><div class="muted">' + (s.status === 'DIBAYAR' ? 'Dibayar ' + esc(tglPanjang(s.dibayar_at)) : 'DRAFT, belum dibayar') + '</div></div></div>' +
       '<p style="margin:18px 0 6px"><b>' + esc(s.nama) + '</b> <span class="muted">(' + esc(s.karyawan_id) + ')</span></p>' +
       '<p class="muted" style="margin:0 0 14px">Hadir ' + s.hari_hadir + ' hari, ' + s.jam_kerja + ' jam kerja, lembur ' + s.jam_lembur + ' jam' + (s.tarif_lembur_jam ? ' × ' + rp(s.tarif_lembur_jam) : '') + '</p>' +
-      '<table>' + baris('Gaji pokok', rp(s.gaji_pokok_rp)) + baris('Lembur', rp(s.lembur_rp)) + baris('Total pendapatan', rp(s.total_rp), true) +
+      '<table>' + baris('Gaji pokok', rp(s.gaji_pokok_rp)) + baris('Lembur', rp(s.lembur_rp)) + (s.potong_cuti_rp ? baris('Potong izin di luar jatah (' + s.hari_potong + ' hari)', '−' + rp(s.potong_cuti_rp)) : '') + baris('Total pendapatan', rp(s.total_rp), true) +
       s.kasbon.map(function (k) {
         return baris('Potongan kasbon ' + esc(tglPanjang(k.tanggal)) + (k.keterangan ? ' (' + esc(k.keterangan) + ')' : '') +
           '<div class="muted" style="font-size:13px">sisa setelah ini ' + rp(k.sisa_setelah_rp) + '</div>', '−' + rp(k.potong_rp));
