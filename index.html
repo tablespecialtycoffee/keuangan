@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Table Coffee Keuangan</title>
 <link rel="icon" href="https://tablespecialtycoffee.github.io/favicon.png" type="image/png">
@@ -225,6 +225,11 @@ ul.cek li{padding:8px 0;border-bottom:1px solid var(--line)}
 .saya .btn{width:100%;min-height:52px;font-size:17px}
 .pakai-pin{width:100%;max-width:340px}.pakai-pin summary{cursor:pointer;text-align:center;padding:10px;font-weight:600}
 .pakai-pin[open] summary{margin-bottom:8px}
+
+/* HP: pas di layar, tidak zoom sendiri saat mengetik (iPhone zoom bila huruf kotak isian < 16px) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,video,canvas,svg{max-width:100%}
+@media (max-width:700px){input,select,textarea{font-size:16px!important}}
 </style>
 </head>
 <body>
