@@ -1116,11 +1116,23 @@ function barisHtml(l) {
     '<td><input class="ln-harga h" aria-label="Harga total" inputmode="numeric" value="' + esc(l.harga_rp != null && l.harga_rp !== '' ? l.harga_rp : '') + '"></td>' +
     '<td><button type="button" class="btn quiet del" aria-label="Hapus baris">×</button></td></tr>';
 }
-function angka(v) { var n = Number(String(v || '').replace(/[.\s]/g, '')); return isFinite(n) ? n : 0; }
+// "125.000" / "125,000" / "240,600.00" / "240.600,00" / "Rp 5.000" -> 240600 (tanda paling belakang + 1-2 angka = sen)
+function angkaBon(v) {
+  var t = String(v == null ? '' : v).replace(/\s|Rp/gi, '');
+  if (!/^\d[\d.,]*$/.test(t)) return NaN;
+  if (/\./.test(t) && /,/.test(t)) {
+    var dec = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ',', p = t.split(dec), depan = p.slice(0, -1).join('').replace(/[.,]/g, ''), bl = p[p.length - 1];
+    return bl.length === 3 ? Number(depan + bl) : Number(depan + '.' + bl);
+  }
+  if (/^\d{1,3}([.,]\d{3})+[.,]\d{2}$/.test(t)) return Number(t.slice(0, -3).replace(/[.,]/g, '') + '.' + t.slice(-2));
+  if (/^\d+[.,]\d{1,2}$/.test(t)) return Number(t.replace(',', '.'));
+  return Number(t.replace(/[.,]/g, ''));
+}
+function angka(v) { var n = angkaBon(v); return isFinite(n) ? Math.round(n) : 0; }
 function bacaBaris() {
   return Array.prototype.map.call(document.querySelectorAll('#bd-lines tr'), function (tr) {
     return { nama: tr.querySelector('.ln-nama').value, qty: tr.querySelector('.ln-qty').value,
-      satuan: tr.querySelector('.ln-sat').value, harga_rp: tr.querySelector('.ln-harga').value.replace(/[.\s]/g, '') };
+      satuan: tr.querySelector('.ln-sat').value, harga_rp: tr.querySelector('.ln-harga').value.trim() };
   });
 }
 function kunciBarang(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -1153,12 +1165,14 @@ function hitungBon() {
 }
 function isiDetail(d) {
   BD = d;
-  var koreksi = OWNER() && (d.status === 'BELUM_DIBAYAR' || d.status === 'SEBAGIAN');
+  var koreksiStok = !!d.stok_menunggu && d.status === 'BELUM_DIBAYAR';
+  var koreksi = koreksiStok || (OWNER() && (d.status === 'BELUM_DIBAYAR' || d.status === 'SEBAGIAN'));
   var bisaUbah = d.status === 'MENUNGGU_KONFIRMASI' || koreksi;
   $('#bd-load').textContent = '';
   $('#bd-body').hidden = false;
-  $('#bd-title').textContent = koreksi ? 'Ubah bon' : bisaUbah ? 'Cocokkan bon' : 'Detail bon';
+  $('#bd-title').textContent = koreksiStok ? 'Koreksi bon' : koreksi ? 'Ubah bon' : bisaUbah ? 'Cocokkan bon' : 'Detail bon';
   $('#bd-lede').textContent = d.status === 'BATAL' ? 'Bon ini sudah DIBATALKAN. ' + (d.catatan_konfirmasi || '') :
+    koreksiStok ? 'Bandingkan dengan foto, lalu perbaiki nama barang, jumlah, harga, dan total yang salah baca. Angka boleh ditulis 240.600 atau 240,600.00. Perubahan ikut tersimpan di Stok › Barang Masuk; stok baru bertambah saat barang dicek di sana.' :
     koreksi ? (d.langsung ? 'Bon ini langsung masuk hutang dari foto dan belum dicek. ' : 'Bon ini sudah masuk hutang. ') + 'Sebagai pemilik, Anda bisa memperbaiki isinya di bawah.' : bisaUbah
     ? 'Isi di bawah dibaca otomatis dari foto. Cocokkan dengan foto dan barang yang datang, lalu perbaiki yang salah.'
     : 'Bon ini sudah dikonfirmasi' + (d.dikonfirmasi_at ? ' (' + d.dikonfirmasi_at + ')' : '') + ' dan tidak bisa diubah lagi.';
@@ -1178,7 +1192,8 @@ function isiDetail(d) {
   $('#bd-msg').textContent = '';
   document.querySelectorAll('#bd-body input, #bd-body select').forEach(function (el) { el.disabled = !bisaUbah; });
   $('#bd-add').hidden = !bisaUbah; $('#bd-actions').hidden = !bisaUbah; $('#bd-checks').hidden = !bisaUbah || koreksi;
-  $('#bd-konf').hidden = koreksi; $('#bd-draft').hidden = koreksi; $('#bd-ulang').hidden = koreksi; $('#bd-ubah').hidden = !koreksi;
+  $('#bd-konf').hidden = koreksi; $('#bd-draft').hidden = koreksi; $('#bd-ulang').hidden = koreksi || !!d.stok_menunggu; $('#bd-ubah').hidden = !koreksi;
+  $('#bd-ubah').textContent = koreksiStok ? 'Simpan koreksi' : 'Simpan perubahan';
   document.querySelectorAll('#bd-lines .del').forEach(function (b) { b.hidden = !bisaUbah; });
   var bisaBatal = OWNER() && d.status !== 'BATAL' && d.status !== 'LUNAS' && d.status !== 'SEBAGIAN';
   $('#bd-batal').hidden = !bisaBatal; $('#bd-batal').open = false;
@@ -1224,12 +1239,12 @@ function simpanBon(konfirmasi) {
   say('#bd-msg', 'Menyimpan...');
   call('simpanBonDetail', {
     bon_id: BD.bon_id, supplier: $('#bd-sup').value, tanggal_bon: $('#bd-tgl').value, kategori: $('#bd-kat').value,
-    termin_hari: $('#bd-termin').value.trim(), lines: bacaBaris(), total_rp: $('#bd-total').value.replace(/[.\s]/g, ''),
+    termin_hari: $('#bd-termin').value.trim(), lines: bacaBaris(), total_rp: $('#bd-total').value.trim(),
     bank: $('#bd-bank').value, no_rekening: $('#bd-norek').value, atas_nama: $('#bd-an').value, catatan: $('#bd-cat').value,
     konfirmasi: konfirmasi, barang_sesuai: $('#bd-brg').checked, harga_sesuai: $('#bd-hrg').checked
   }).then(function (r) {
     if (r.diubah) {
-      say('#bd-msg', 'Perubahan tersimpan. Total sekarang ' + rp(r.total_rp) + '.');
+      say('#bd-msg', (BD && BD.stok_menunggu ? 'Koreksi tersimpan di Keuangan dan Stok. ' : 'Perubahan tersimpan. ') + 'Total sekarang ' + rp(r.total_rp) + '.');
       setTimeout(function () { show('bon'); }, 1200);
     } else if (konfirmasi) {
       say('#bd-msg', 'Bon dikonfirmasi: ' + rp(r.total_rp) + '. Sekarang masuk daftar hutang.');
@@ -1310,6 +1325,7 @@ function loadBon() {
         '<div class="meta">' + status + '</div>' +
         '<div class="meta">Bon ' + esc(tglPanjang(b.tanggal_bon)) + (b.deskripsi ? ', ' + esc(b.deskripsi) : '') +
         '. <a class="link" href="#" onclick="bukaBon(\'' + b.bon_id + '\');return false">Lihat foto dan detail</a></div>' +
+        (b.langsung && b.status === 'BELUM_DIBAYAR' ? '<div style="margin-top:8px"><button class="btn quiet" onclick="bukaBon(\'' + b.bon_id + '\')">Koreksi angka &amp; nama</button></div>' : '') +
         (lunas ? '' : rekHtml(b)) + '</div>' +
         '<div class="amt"><div class="money">' + rp(lunas ? b.total_rp : b.sisa_rp) + '</div>' +
         '<div class="muted">' + (lunas ? 'dibayar' : (b.status === 'SEBAGIAN' ? 'sisa dari ' + rp(b.total_rp) : 'belum dibayar')) + '</div></div>' +
