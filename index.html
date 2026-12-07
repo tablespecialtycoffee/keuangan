@@ -231,6 +231,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 img,video,canvas,svg{max-width:100%}
 @media (max-width:700px){input,select,textarea{font-size:16px!important}}
 </style>
+<script src="https://tablespecialtycoffee.github.io/cepat.js?v=1"></script>
 </head>
 <body>
 <div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Keuangan…</span></div>
@@ -329,6 +330,7 @@ img,video,canvas,svg{max-width:100%}
       </div>
       <p class="muted" style="max-width:340px;text-align:center">Letakkan bon rata, cahaya terang, seluruh bon masuk foto.</p>
       <div class="result" id="kb-msg" aria-live="polite"></div>
+      <div data-tc-bon hidden style="width:100%;max-width:340px;text-align:left"></div>
     </div>
   </section>
 
@@ -345,6 +347,7 @@ img,video,canvas,svg{max-width:100%}
       <label class="btn quiet" for="bn-file">Pilih dari galeri atau PDF</label>
       <p class="muted" style="flex-basis:100%;margin:2px 0 0">Agar terbaca baik: letakkan bon rata di meja, cahaya terang tanpa bayangan, kamera tegak lurus di atas bon, dan seluruh bon masuk bingkai.</p>
       <div class="msg" id="bn-msg" aria-live="polite"></div>
+      <div data-tc-bon hidden style="margin-top:10px"></div>
     </div>
 
     <div class="block" id="bn-setelan" hidden>
@@ -721,7 +724,12 @@ var KARYAWAN = [];
 
 // Alamat API Apps Script (deployment web app). Dipakai saat halaman dibuka dari GitHub Pages.
 var API_URL = 'https://script.google.com/macros/s/AKfycbx3DGy80wCEwyLe9HDK6v8mfYf-22Tw-TKizB_OwQDLwRRUQ4KztpUgtj_oVuMG-K93/exec';
+var C = window.TCCepat;   // data dari HP dulu + kotak kirim (cepat.js); hanya untuk akun Table Coffee, bukan masuk darurat
+function cepat() { return C && PW.indexOf('STOK:') === 0; }
 function call(action, data) {
+  return cepat() ? C.bungkus('keu', action, data, function () { return callAkun(action, data); }) : callAkun(action, data);
+}
+function callAkun(action, data) {
   return callServer(action, data).catch(function (e) {
     // sesi akun Table Coffee habis (6 jam): perpanjang sekali dengan tanda HP, lalu ulangi
     if (/Sesi masuk sudah tidak berlaku/.test(errText(e)) && PW.indexOf('STOK:') === 0 && !(data && data.__ulang)) {
@@ -762,6 +770,7 @@ function masukAkun(baru) {
   return sesiStok(baru).then(function (t) {
     return callServer('login', { pw: 'STOK:' + t }).then(function (r) {
       PW = 'STOK:' + t; ROLE = r.role;
+      if (C) C.saya('keu', { role: ROLE, nama: AKUN });
       simpan('local', 'tc_fin_tok', null); simpan('local', 'tc_fin_role', null);   // tidak perlu kata sandi lama lagi
       tampilPeran();
       return r;
@@ -769,6 +778,7 @@ function masukAkun(baru) {
   });
 }
 function callServer(action, data) {
+  if (data && data.__ulang) { data = Object.assign({}, data); delete data.__ulang; }
   var payload = Object.assign({ pw: PW }, data || {});
   if (window.google && google.script && google.script.run) {      // dibuka langsung dari Apps Script
     return new Promise(function (ok, fail) {
@@ -852,7 +862,8 @@ function show(tab) {
   $('nav .tabs').classList.toggle('satu', document.querySelectorAll('nav .tabs button.ingrp').length < 2);
   if (window.TCDock) TCDock.aktif(tab === 'absen' ? 'absen' : 'keu');
   document.querySelectorAll('main > section').forEach(function (s) { s.hidden = s.id !== 'tab-' + tab; });
-  show.tujuan = tujuan;
+  show.tujuan = tujuan; show.tab = tab;
+  if (C) C.layar(tab);
   window.scrollTo(0, 0);
   bannerMuat(null);
   if (tab === 'absen') muatAbsenSaya();
@@ -906,13 +917,13 @@ $('#dr-kode').addEventListener('keydown', function (e) { if (e.key === 'Enter') 
 $('#lg-absen').onclick = function (e) { e.preventDefault(); show('absen'); };
 $('#logout').onclick = function () {
   if (PW.indexOf('STOK:') === 0) {
-    if (!confirm('Keluar dari HP ini? Masuk lagi nanti perlu PIN dan kode email.')) return;   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
+    if (!confirm('Keluar dari HP ini? Masuk lagi nanti perlu PIN dan kode email.' + (C ? C.teksKeluar() : ''))) return;   // keluar dari akun Table Coffee = keluar dari semua aplikasi di HP ini
     var uid = ambil('local', 'tc_last_user');
     if (uid) simpan('local', 'tc_trust_' + uid, null);
     stokApi('logout', { token: PW.slice(5) }).catch(function () {});
     simpan('local', 'tc_token', null);
     PW = ''; ROLE = ''; if (window.TCDock) TCDock.peran('');
-    location.href = 'https://tablespecialtycoffee.github.io/';
+    (C ? C.keluar() : Promise.resolve()).then(function () { location.href = 'https://tablespecialtycoffee.github.io/'; });
     return;
   }
   PW = ''; ROLE = ''; AKUN = '';
@@ -943,7 +954,10 @@ document.addEventListener('keydown', function (e) {
 });
 // Absen sekali ketuk dengan akun sendiri (yang sudah masuk di portal). PIN tetap untuk HP bersama.
 var ABS = { st: null };
-function absenSaya(mode) {
+function absenSaya(mode) {   // absen selalu menunggu server (jamnya dari server)
+  return C && ambil('local', 'tc_token') ? C.bungkus('keu', mode === 'cek' ? 'cekAbsen' : 'absenAkun', { mode: mode }, function () { return absenServer(mode); }) : absenServer(mode);
+}
+function absenServer(mode) {
   return sesiStok(false).catch(function () { return Promise.reject(new Error('belum masuk')); })
     .then(function (t) { return callServer('absenAkun', { stok: t, mode: mode }); })
     .catch(function (e) {   // token lama: ambil ulang dengan tanda HP sekali
@@ -1055,6 +1069,7 @@ function kirimFoto(input) {
   var f = input.files[0];
   input.value = '';
   if (!f) return;
+  if (cepat()) return bonKeHp(f, $('#bn-kat').value, '', '#bn-msg');
   say('#bn-msg', 'Mengunggah dan membaca bon. Tunggu 10–30 detik...');
   prepFile(f, true).then(function (berkas) { return call('fotoBon', { file: berkas, kategori: $('#bn-kat').value }); })
     .then(function (d) {
@@ -1063,6 +1078,17 @@ function kirimFoto(input) {
     })
     .catch(function (e) { say('#bn-msg', errText(e), true); });
 }
+// Bon ditaruh di HP dulu, lalu dikirim di belakang dari aplikasi mana pun yang terbuka. Mutu foto sama seperti kirim langsung.
+function bonKeHp(f, kat, catatan, msg) {
+  if (f.type === 'application/pdf' && kat === 'BAHAN') { say(msg, 'Bon bahan harus berupa foto (supaya rincian barangnya terbaca). PDF hanya untuk bon non-bahan.', true); return Promise.resolve(false); }
+  say(msg, 'Menyiapkan foto…');
+  return prepFile(f, true).then(function (berkas) {
+    if (berkas.base64.length > 8000000) throw new Error('File terlalu besar (maks 6 MB).');
+    return C.antre({ server: 'keu', aksi: 'kirimBonStaf', lajur: 'bon', label: 'Bon ' + (KAT_BON[kat] || kat.toLowerCase()) + (catatan ? ', ' + catatan : ''), data: { kategori: kat, file: berkas, catatan: catatan } });
+  }).then(function () { say(msg, 'Bon tersimpan di HP dan sedang dikirim. Anda boleh foto bon berikutnya atau pindah layar.'); return true; })
+    .catch(function (e) { say(msg, errText(e), true); return false; });
+}
+var KAT_BON = { BAHAN: 'bahan', OPERASIONAL: 'operasional', PERALATAN: 'peralatan' };
 function pesanBonStok(d) {
   var hutang = d.hutang && d.hutang.status === 'BELUM_DIBAYAR';
   return 'Bon terkirim (' + d.bon_id + '): ' + d.baris + ' barang terbaca, ' + d.cocok + ' cocok otomatis' +
@@ -1077,6 +1103,10 @@ function kirimBonAkun(input) {
   input.value = '';
   if (!f) return;
   var kat = $('#kb-kat').value;
+  if (C && ambil('local', 'tc_last_user') && (ambil('local', 'tc_token') || ambil('local', 'tc_trust_' + ambil('local', 'tc_last_user')))) {
+    bonKeHp(f, kat, $('#kb-note').value.trim(), '#kb-msg').then(function (ok) { if (ok) $('#kb-note').value = ''; });
+    return;
+  }
   say('#kb-msg', 'Mengunggah dan membaca bon. Tunggu 10\u201330 detik\u2026');
   sesiStok(false).catch(function () { throw new Error('Masuk dulu di halaman awal Table Coffee.'); }).then(function (t) {
     return prepFile(f, true).then(function (berkas) {
@@ -1886,10 +1916,27 @@ tampilPeran();
   var t = (location.hash || '').replace('#', '');
   if (t === 'darurat' && !PW) { show('darurat'); return; }
   var tujuan = t && (LOAD[t] || t === 'absen' || t === 'kirimbon') ? t : 'absen';
+  if (C) C.atur({
+    tempat: function () { return show.tab && show.tab !== 'login' && show.tab !== 'slip' ? $('main') : null; },
+    ulang: function () {
+      if (show.tab === 'absen') muatAbsenSaya();
+      else if (show.tab === 'bondetail') { if (BD) bukaBon(BD.bon_id); }
+      else if (LOAD[show.tab]) { bannerMuat(null); LOAD[show.tab]().catch(function (e) { bannerMuat(show.tab, errText(e)); }); }
+    }
+  });
   if (PW) { show(tujuan); return; }
   // belum ada kata sandi tersimpan: coba akun Table Coffee dari portal
   var buka = function () { show(tujuan === 'absen' && t !== 'absen' ? 'bon' : tujuan); };
-  masukAkun(false).catch(function (e) { if (/belum masuk|staf/i.test(errText(e))) throw e; return masukAkun(true); }).then(buka, function (e) {
+  var periksa = function () { return masukAkun(false).catch(function (e) { if (/belum masuk|staf/i.test(errText(e)) || (C && C.jaringan(e))) throw e; return masukAkun(true); }); };
+  var tok = ambil('local', 'tc_token'), lalu = null;
+  (C && tok ? C.saya('keu') : Promise.resolve(null)).then(function (s) {
+    if (!s) return periksa().then(buka);
+    lalu = s; PW = 'STOK:' + tok; ROLE = s.role; AKUN = s.nama || '';   // langsung terbuka; akun diperiksa di belakang
+    tampilPeran(); buka();
+    return periksa().then(function (r) { if (r.role !== s.role) buka(); });
+  }).catch(function (e) {
+    if (lalu && C.jaringan(e)) return;   // tanpa internet: tetap tampil dengan data HP
+    if (lalu) { PW = ''; ROLE = ''; tampilPeran(); C.keluar(); }
     if (DI_PAGES && /staf/i.test(errText(e))) { if (t === 'absen' || t === 'kirimbon') show(t); else location.replace(PORTAL_URL); return; }   // staf: Keuangan tidak ada di menunya
     show(tujuan);
     if (e && e.message && !/belum masuk/.test(e.message)) say('#lg-msg', errText(e), true);
