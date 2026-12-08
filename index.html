@@ -259,7 +259,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 img,video,canvas,svg{max-width:100%}
 @media (max-width:700px){input,select,textarea{font-size:16px!important}}
 </style>
-<script src="https://tablespecialtycoffee.github.io/cepat.js?v=4"></script>
+<script src="https://tablespecialtycoffee.github.io/cepat.js?v=5"></script>
 </head>
 <body>
 <div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Keuangan…</span></div>
@@ -603,8 +603,26 @@ img,video,canvas,svg{max-width:100%}
       <div class="field"><label for="gj-ym">Periode</label><input id="gj-ym" type="month"></div>
       <div class="field"><button class="btn" id="gj-hitung">Hitung gaji</button></div>
     </div>
-    <div class="msg" id="gj-msg"></div>
+    <div class="msg" id="gj-msg" aria-live="polite"></div>
     <div class="table-wrap" id="gj-list" style="margin-top:8px"></div>
+    <div class="block" style="margin-top:28px">
+      <h2>Bonus, tunjangan, THR, dan potongan</h2>
+      <p class="muted">Ikut dihitung di gaji periode di atas dan tampil di slip. Gaji yang belum dibayar berubah otomatis.</p>
+      <form id="gk-form" hidden novalidate>
+        <div class="cols">
+          <div class="field"><label for="gk-jenis">Jenis</label><select id="gk-jenis"><option>Bonus</option><option>Tunjangan</option><option>THR</option><option value="POTONG">Potongan</option></select></div>
+          <div class="field"><label for="gk-kar">Untuk</label><select id="gk-kar"></select></div>
+          <div class="field"><label for="gk-jml">Jumlah per orang (Rp)</label><input id="gk-jml" inputmode="numeric" placeholder="200000"></div>
+        </div>
+        <div class="field"><label for="gk-nama">Nama di slip</label><input id="gk-nama" maxlength="60" value="Bonus"></div>
+        <div class="field" id="gk-pokok-f" hidden><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="gk-pokok" style="width:auto"> Sebesar 1 bulan gaji pokok masing-masing</label>
+          <p class="muted" style="margin:4px 0 0">Untuk yang bekerja kurang dari setahun, isi jumlahnya sendiri per orang.</p></div>
+        <div class="field"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="gk-tiap" style="width:auto"> Ulangi setiap bulan mulai periode ini</label></div>
+        <button class="btn" type="submit" id="gk-simpan">Tambahkan</button>
+      </form>
+      <div class="msg" id="gk-msg" aria-live="polite"></div>
+      <div class="table-wrap" id="gk-list"></div>
+    </div>
   </section>
 
 
@@ -998,11 +1016,34 @@ var ABS = { st: null };
 function absenSaya(mode) {   // absen selalu menunggu server (jamnya dari server)
   return C && ambil('local', 'tc_token') ? C.bungkus('keu', mode === 'cek' ? 'cekAbsen' : 'absenAkun', { mode: mode }, function () { return absenServer(mode); }) : absenServer(mode);
 }
+// Pengaman lokasi: server yang memutuskan. HP hanya mengambil lokasi bila pernah diminta, jadi tanpa pengaman absen tetap secepat biasa.
+function ambilLokasi() {
+  return new Promise(function (ok) {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition(function (p) { ok({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }); },
+      function (e) { ABS.tolak = e && e.code === 1; ok(null); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  });
+}
+function ingatLokasi(perlu) { try { if (perlu) localStorage.setItem('tc_absen_lokasi', '1'); else localStorage.removeItem('tc_absen_lokasi'); } catch (e) {} }
+function denganLokasi(kirim) {
+  var coba = function () { ABS.tolak = false; return ambilLokasi().then(function (l) { return kirim(l); }); };
+  return (ambil('local', 'tc_absen_lokasi') ? coba() : kirim(null).catch(function (e) {
+    if (!/^LOKASI:/.test(errText(e))) throw e;
+    ingatLokasi(true); return coba();
+  })).catch(function (e) {
+    if (!/^LOKASI:/.test(errText(e))) throw e;
+    throw new Error(ABS.tolak ? 'Izin lokasi ditolak di HP ini. Ketuk ikon di kiri alamat halaman, pilih Izin, nyalakan Lokasi, lalu coba lagi.' : errText(e).replace(/^LOKASI:\s*/, ''));
+  });
+}
 function absenServer(mode) {
+  if (mode === 'cek') return absenKirim(mode, null).then(function (r) { ingatLokasi(r.perlu_lokasi); return r; });
+  return denganLokasi(function (l) { return absenKirim(mode, l); });
+}
+function absenKirim(mode, lokasi) {
   return sesiStok(false).catch(function () { return Promise.reject(new Error('belum masuk')); })
-    .then(function (t) { return callServer('absenAkun', { stok: t, mode: mode }); })
+    .then(function (t) { return callServer('absenAkun', { stok: t, mode: mode, lokasi: lokasi }); })
     .catch(function (e) {   // token lama: ambil ulang dengan tanda HP sekali
-      if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) return sesiStok(true).then(function (t) { return callServer('absenAkun', { stok: t, mode: mode }); });
+      if (/Sesi masuk sudah tidak berlaku/.test(errText(e))) return sesiStok(true).then(function (t) { return callServer('absenAkun', { stok: t, mode: mode, lokasi: lokasi }); });
       throw e;
     });
 }
@@ -1043,7 +1084,7 @@ document.querySelectorAll('[data-absen]').forEach(function (b) {
   b.onclick = function () {
     var pin = $('#ab-pin').value.trim();
     $('#ab-msg').textContent = 'Mengirim...';
-    call('absenPin', { pin: pin, mode: b.dataset.absen }).then(function (r) {
+    denganLokasi(function (l) { return call('absenPin', { pin: pin, mode: b.dataset.absen, lokasi: l }); }).then(function (r) {
       $('#ab-pin').value = ''; gambarPin();
       var t = r.nama + ', absen ' + (r.mode === 'masuk' ? 'masuk' : 'keluar') + ' tercatat pukul ' + r.jam + '.';
       if (r.menit_kerja != null) t += ' Lama kerja ' + Math.floor(r.menit_kerja / 60) + ' jam ' + (r.menit_kerja % 60) + ' menit.';
@@ -1656,8 +1697,58 @@ $('#gj-hitung').onclick = function () {
 };
 $('#gj-ym').onchange = loadGaji;
 function loadGaji() {
-  return call('listGaji', { periode: $('#gj-ym').value || bulanIni() }).then(renderGaji);
+  var ym = $('#gj-ym').value || bulanIni();
+  muatKomponen(ym);
+  return call('listGaji', { periode: ym }).then(function (l) { if (ym === ($('#gj-ym').value || bulanIni())) renderGaji(l); });
 }
+// Bonus, tunjangan, THR, potongan
+function muatKomponen(ym) {
+  $('#gk-form').hidden = !OWNER();
+  return Promise.all([call('listKomponenGaji', { periode: ym }), OWNER() ? call('listKaryawan') : []]).then(function (h) {
+    if (ym !== ($('#gj-ym').value || bulanIni())) return;
+    if (OWNER()) {
+      var pilih = $('#gk-kar').value;
+      $('#gk-kar').innerHTML = '<option value="">Pilih karyawan</option><option value="SEMUA">Semua karyawan aktif</option>' + h[1].filter(function (k) { return k.aktif === 'YA'; })
+        .map(function (k) { return '<option value="' + esc(k.karyawan_id) + '">' + esc(k.nama) + '</option>'; }).join('');
+      $('#gk-kar').value = pilih; if ($('#gk-kar').selectedIndex < 0) $('#gk-kar').value = '';
+    }
+    $('#gk-list').innerHTML = h[0].length ? '<table><tr><th>Karyawan</th><th>Nama</th><th class="r">Jumlah</th><th></th></tr>' + h[0].map(function (x) {
+      return '<tr><td>' + esc(x.orang) + '</td><td>' + esc(x.nama) + (x.tiap_bulan ? '<div class="muted" style="font-size:13px">Tiap bulan sejak ' + esc(namaBulan(x.periode)) + '</div>' : '') + '</td><td class="r">' +
+        (x.jenis === 'POTONG' ? '−' : '+') + rp(x.jumlah_rp) + '</td><td class="r">' + (OWNER() ? '<button class="btn quiet" type="button" data-hapus-gk="' + esc(x.komponen_id) + '" data-tiap="' + (x.tiap_bulan ? 1 : '') + '">' + (x.tiap_bulan ? 'Hentikan' : 'Hapus') + '</button>' : '') + '</td></tr>';
+    }).join('') + '</table>' : '<p class="muted">Belum ada untuk periode ini.</p>';
+  }).catch(function (e) { say('#gk-msg', errText(e), true); });
+}
+$('#gk-jenis').onchange = function () {
+  var thr = this.value === 'THR';
+  $('#gk-pokok-f').hidden = !thr; $('#gk-pokok').checked = thr; $('#gk-jml').disabled = thr;
+  $('#gk-nama').value = this.value === 'POTONG' ? '' : this.value;
+  $('#gk-nama').placeholder = this.value === 'POTONG' ? 'Contoh: ganti gelas pecah' : '';
+};
+$('#gk-pokok').onchange = function () { $('#gk-jml').disabled = this.checked; if (!this.checked) $('#gk-jml').focus(); };
+$('#gk-form').onsubmit = function (ev) {
+  ev.preventDefault();
+  var b = $('#gk-simpan'), pokok = $('#gk-jenis').value === 'THR' && $('#gk-pokok').checked, nama = $('#gk-nama').value.trim();
+  if (b.disabled) return;
+  if (!$('#gk-kar').value) { say('#gk-msg', 'Pilih karyawan.', true); $('#gk-kar').focus(); return; }
+  if (!pokok && !(angkaRp($('#gk-jml').value) > 0)) { say('#gk-msg', 'Isi jumlah.', true); $('#gk-jml').focus(); return; }
+  if (nama.length < 2) { say('#gk-msg', 'Isi nama yang tampil di slip.', true); $('#gk-nama').focus(); return; }
+  if ($('#gk-kar').value === 'SEMUA' && !confirm('Tambahkan ' + nama + ' ' + (pokok ? 'sebesar 1 bulan gaji pokok' : rp(angkaRp($('#gk-jml').value))) + ' untuk SEMUA karyawan aktif?')) return;
+  b.disabled = true; say('#gk-msg', 'Menyimpan...');
+  call('tambahKomponenGaji', { karyawan_id: $('#gk-kar').value, periode: $('#gj-ym').value || bulanIni(), jenis: $('#gk-jenis').value === 'POTONG' ? 'POTONG' : 'TAMBAH', nama: nama,
+    jumlah_rp: $('#gk-jml').value, kali_pokok: pokok, tiap_bulan: $('#gk-tiap').checked }).then(function (r) {
+    say('#gk-msg', nama + ' tersimpan untuk ' + r.jumlah + ' orang.' + (r.dilewati.length ? ' Dilewati: ' + r.dilewati.join(', ') + '.' : ''));
+    $('#gk-jml').value = ''; $('#gk-tiap').checked = false;
+    return loadGaji();
+  }).catch(function (e) { say('#gk-msg', errText(e), true); }).then(function () { b.disabled = false; });
+};
+$('#gk-list').onclick = function (ev) {
+  var b = ev.target.closest('[data-hapus-gk]'); if (!b || b.disabled) return;
+  var ym = $('#gj-ym').value || bulanIni();
+  if (!confirm(b.dataset.tiap ? 'Hentikan mulai periode ' + namaBulan(ym) + '? Bulan sebelumnya tidak berubah.' : 'Hapus dari gaji periode ini?')) return;
+  b.disabled = true;
+  call('hapusKomponenGaji', { komponen_id: b.dataset.hapusGk, periode: ym }).then(function () { say('#gk-msg', 'Sudah dihapus dari gaji.'); return loadGaji(); })
+    .catch(function (e) { b.disabled = false; say('#gk-msg', errText(e), true); });
+};
 function renderGaji(list) {
   var total = list.reduce(function (s, g) { return s + g.total_rp; }, 0);
   $('#gj-list').innerHTML = list.length ?
@@ -1766,9 +1857,38 @@ function loadLaporan() {
       row('Laba bersih', a.laba_rp, b.laba_rp, false, true) +
       '</table></div>' +
       '<p class="muted" style="margin-top:10px">Belum termasuk biaya yang tidak dicatat di aplikasi (sewa, listrik, dll.) kecuali dicatat sebagai bon Operasional. Gaji dihitung dari tab Gaji untuk periode yang sama.</p>' +
-      stokHtml(r.stok, a.omset_rp);
+      bukuHtml(r.buku, a) + stokHtml(r.stok, a.omset_rp);
   }).catch(function (e) { $('#lp-out').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
 }
+// Tutup buku: laba dari bahan yang benar-benar terpakai (bukan yang dibeli)
+function bukuHtml(b) {
+  if (!b) return '';
+  var dari = function (x) { return x.sumber === 'MANUAL' ? 'diisi pemilik' : x.sumber === 'OTOMATIS' ? 'dicatat otomatis' : 'stok saat ini'; };
+  var brs = function (t, v, kuat) { return '<tr' + (kuat ? ' style="font-weight:700;border-top:2px solid var(--ink)"' : '') + '><td>' + t + '</td><td class="r">' + v + '</td></tr>'; };
+  var isian = function (bulan, x) {
+    return '<form class="bk-form cols2" data-bulan="' + bulan + '" style="align-items:end;max-width:560px" novalidate><div class="field"><label for="bk-' + bulan + '">Akhir ' + esc(namaBulanPanjang(bulan)) + ' (Rp)</label><input id="bk-' + bulan + '" inputmode="numeric" value="' + (x ? x.rp : '') + '" placeholder="Contoh: 12500000"></div><div class="field"><button class="btn quiet" type="submit">Simpan nilai stok</button></div></form>';
+  };
+  var kurang = [!b.awal ? namaBulanPanjang(b.bulan_awal) : '', !b.akhir ? namaBulanPanjang(b.bulan) : ''].filter(String);
+  return '<div class="block" style="margin-top:22px"><h2>Tutup buku: laba dari bahan terpakai</h2>' +
+    (b.laba_rp == null ? '<p class="muted">Belum bisa dihitung karena nilai stok akhir ' + esc(kurang.join(' dan ')) + ' belum ada. ' + (OWNER() ? 'Isi bila Anda punya angkanya. Setiap pergantian bulan nilainya dicatat otomatis.' : 'Minta pemilik mengisinya.') + '</p>' :
+      '<div class="ledger-head" style="margin:6px 0 12px"><div><div class="money" style="color:' + (b.laba_rp < 0 ? 'var(--due)' : 'inherit') + '">' + rp(b.laba_rp) + '</div><div class="k">' + (b.perkiraan ? 'Perkiraan laba sampai hari ini' : 'Laba bulan ini') + (b.margin_persen != null ? ' (' + b.margin_persen + '% dari omset)' : '') + '</div></div>' +
+      '<div><div class="money">' + (b.food_cost_persen == null ? '–' : b.food_cost_persen + '%') + '</div><div class="k">Bahan terpakai dari omset</div></div></div>' +
+      '<div class="table-wrap"><table>' + brs('Stok awal <span class="muted">(akhir ' + esc(namaBulan(b.bulan_awal)) + ', ' + dari(b.awal) + ')</span>', rp(b.awal.rp)) + brs('Belanja bahan bulan ini', '+' + rp(b.beli_rp)) +
+        brs('Stok akhir <span class="muted">(' + dari(b.akhir) + ')</span>', '−' + rp(b.akhir.rp)) + brs('Bahan terpakai', rp(b.pakai_rp), true) + '</table></div>' +
+      (b.pakai_rp < 0 ? '<p class="notice">Bahan terpakai minus. Periksa nilai stok awal dan akhir, atau bon bahan yang belum dicatat.</p>' : '') +
+      '<p class="muted" style="margin-top:10px">Laba bersih di atas memotong semua bahan yang dibeli. Di sini hanya bahan yang habis terpakai, termasuk waste dan selisih, jadi stok yang masih ada tidak dianggap biaya.</p>') +
+    (OWNER() ? '<details' + (kurang.length ? ' open' : '') + '><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">Isi atau perbaiki nilai stok akhir bulan</summary>' +
+      isian(b.bulan_awal, b.awal) + (b.bulan < bulanIni() ? isian(b.bulan, b.akhir) : '') + '</details>' : '') + '<div class="msg" id="bk-msg" aria-live="polite"></div></div>';
+}
+$('#lp-out').addEventListener('submit', function (ev) {
+  var f = ev.target.closest('.bk-form'); if (!f) return;
+  ev.preventDefault();
+  var i = f.querySelector('input'), b = f.querySelector('button');
+  if (!i.value.trim()) { say('#bk-msg', 'Isi nilai stok.', true); i.focus(); return; }
+  b.disabled = true; say('#bk-msg', 'Menyimpan...');
+  call('simpanTutupBuku', { bulan: f.dataset.bulan, nilai_rp: i.value }).then(loadLaporan).then(function () { if ($('#bk-msg')) say('#bk-msg', 'Nilai stok tersimpan.'); })
+    .catch(function (e) { b.disabled = false; say('#bk-msg', errText(e), true); });
+});
 function namaBulan(ym) {
   var n = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return n[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4);
@@ -1914,7 +2034,8 @@ renderGaji = function (list) {
     list.map(function (g) {
       var aksi = g.status === 'DRAFT' && !OWNER() ? '<span class="muted">Menunggu dibayar pemilik</span>' : g.status === 'DRAFT' ? '<button class="btn quiet" onclick="gajiDibayar(\'' + g.gaji_id + '\')">Tandai dibayar</button>' :
         '<span class="ok">Dibayar ' + esc(tglPanjang(g.dibayar_at)) + '</span>';
-      return '<tr><td>' + esc(g.nama) + '</td><td class="r">' + g.hari_hadir + '</td><td class="r">' + g.jam_kerja +
+      var tambah = (g.komponen || []).map(function (x) { return '<div class="muted" style="font-size:13px">' + esc(x.nama) + ' ' + (x.rp < 0 ? '−' : '+') + rp(Math.abs(x.rp)) + '</div>'; }).join('');
+      return '<tr><td>' + esc(g.nama) + tambah + '</td><td class="r">' + g.hari_hadir + '</td><td class="r">' + g.jam_kerja +
         '</td><td class="r">' + rp(g.lembur_rp) + '</td><td class="r">' + (g.potong_cuti_rp ? '−' + rp(g.potong_cuti_rp) + ' <span class="muted">(' + g.hari_potong + ' hr)</span>' : '–') + '</td><td class="r">' + rp(g.total_rp) + '</td><td class="r">' + (g.kasbon_rp ? '−' + rp(g.kasbon_rp) : '–') +
         '</td><td class="r"><b>' + rp(g.bersih_rp) + '</b></td><td class="r" style="white-space:nowrap">' + aksi +
         ' <button class="btn quiet" onclick="bukaSlip(\'' + g.gaji_id + '\')">Slip</button></td></tr>';
@@ -1930,7 +2051,7 @@ window.bukaSlip = function (id) {
       '<div class="r"><b>' + esc(namaBulanPanjang(s.periode)) + '</b><div class="muted">' + (s.status === 'DIBAYAR' ? 'Dibayar ' + esc(tglPanjang(s.dibayar_at)) : 'DRAFT, belum dibayar') + '</div></div></div>' +
       '<p style="margin:18px 0 6px"><b>' + esc(s.nama) + '</b> <span class="muted">(' + esc(s.karyawan_id) + ')</span></p>' +
       '<p class="muted" style="margin:0 0 14px">Hadir ' + s.hari_hadir + ' hari, ' + s.jam_kerja + ' jam kerja, lembur ' + s.jam_lembur + ' jam' + (s.tarif_lembur_jam ? ' × ' + rp(s.tarif_lembur_jam) : '') + '</p>' +
-      '<table>' + baris('Gaji pokok', rp(s.gaji_pokok_rp)) + baris('Lembur', rp(s.lembur_rp)) + (s.potong_cuti_rp ? baris('Potong izin di luar jatah (' + s.hari_potong + ' hari)', '−' + rp(s.potong_cuti_rp)) : '') + baris('Total pendapatan', rp(s.total_rp), true) +
+      '<table>' + baris('Gaji pokok', rp(s.gaji_pokok_rp)) + baris('Lembur', rp(s.lembur_rp)) + (s.potong_cuti_rp ? baris('Potong izin di luar jatah (' + s.hari_potong + ' hari)', '−' + rp(s.potong_cuti_rp)) : '') + (s.komponen || []).map(function (x) { return baris(esc(x.nama), (x.rp < 0 ? '−' : '') + rp(Math.abs(x.rp))); }).join('') + baris('Total pendapatan', rp(s.total_rp), true) +
       s.kasbon.map(function (k) {
         return baris('Potongan kasbon ' + esc(tglPanjang(k.tanggal)) + (k.keterangan ? ' (' + esc(k.keterangan) + ')' : '') +
           '<div class="muted" style="font-size:13px">sisa setelah ini ' + rp(k.sisa_setelah_rp) + '</div>', '−' + rp(k.potong_rp));
