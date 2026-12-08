@@ -421,6 +421,7 @@ img,video,canvas,svg{max-width:100%}
       <div class="muted" id="by-ket"></div>
       <div class="big" id="by-sisa"></div>
       <div id="by-rek"></div>
+      <p class="notice" id="by-cek" style="margin:12px 0 0" hidden></p>
       <div class="field" style="margin-top:14px"><label for="by-file">Bukti bayar (foto atau PDF)</label><input id="by-file" type="file" accept="image/*,application/pdf"></div>
       <details id="by-lain"><summary id="by-lain-ket"></summary>
         <div class="cols">
@@ -1254,7 +1255,7 @@ window.bukaBon = function (id, foto, peringatan) {
   else {
     var b = BON_LIST.concat(BON_AKTIF).filter(function (x) { return x.bon_id === id; })[0];
     BD = null; BY = null; bagianBon(''); $('#bd-title').textContent = b ? b.supplier : 'Bon'; $('#bd-lede').textContent = ''; say('#bd-load', 'Memuat foto dan isi bon...');
-    isiBayar(b && !perluCek(b) ? b : null);   // bagian bayar langsung tampil dari daftar, tanpa menunggu foto
+    isiBayar(b && (!perluCek(b) || BN_TAB === 'bayar') ? b : null);   // bagian bayar langsung tampil dari daftar, tanpa menunggu foto
   }
   call('getBonDetail', foto ? { bon_id: id, tanpa_foto: true } : { bon_id: id }).then(function (d) {
     if (minta !== BD_MINTA || show.tab !== 'bondetail') return;
@@ -1284,12 +1285,15 @@ function isiBayar(b) {
     (b.dibayar_rp ? ', sudah dibayar ' + rp(b.dibayar_rp) + ' dari ' + rp(b.total_rp) : '');
   $('#by-sisa').textContent = rp(b.sisa_rp);
   $('#by-rek').innerHTML = b.no_rekening ? rekHtml(b) : '<p class="muted" style="margin:8px 0 0">Rekening supplier belum diisi.</p>';
+  $('#by-cek').hidden = !perluCek(b);
+  $('#by-cek').textContent = 'Bon ini belum dicek. Cocokkan jumlahnya dengan foto di bawah.' + (b.sumber === 'STOK' ? ' Supaya barangnya masuk stok dari sini, pilih Konfirmasi dan bayar di bagian bawah. Kalau dibayar dulu, barangnya dimasukkan lewat Stok › Barang Masuk.' : '');
   ketBayar();
 }
 ['#by-tgl', '#by-jml', '#by-met'].forEach(function (x) { $(x).addEventListener('input', ketBayar); });
 $('#by-simpan').onclick = function () {
   var by = BY, f = $('#by-file').files[0], btn = this;
   if (!by) return;
+  if (BD && BD.bon_id === by.bon_id && perluCek(BD) && angka($('#bd-total').value) !== BD.total_rp) { say('#by-msg', 'Total bon di bawah sudah Anda ubah. Pilih Konfirmasi dan bayar supaya angka barunya tersimpan dulu.', true); return; }
   if (!f) { say('#by-msg', 'Pilih bukti bayar dulu.', true); $('#by-file').focus(); return; }
   btn.disabled = true; say('#by-msg', 'Menyimpan...');
   prepFile(f).then(function (berkas) {
@@ -1402,14 +1406,16 @@ function isiDetail(d, foto) {
   if (!keStok) d.items_stok = [];
   $('#bd-load').textContent = '';
   bagianBon('#bd-body');
-  $('#bd-title').textContent = bisaKonf ? 'Konfirmasi bon' : d.ubah ? 'Ubah bon' : d.supplier || 'Detail bon';
+  var bayarDulu = bisaKonf && BN_TAB === 'bayar' && OWNER() && hutang(d) && d.sisa_rp > 0;
+  $('#bd-title').textContent = bisaKonf && !bayarDulu ? 'Konfirmasi bon' : d.ubah ? 'Ubah bon' : d.supplier || 'Detail bon';
   $('#bd-lede').textContent = d.status === 'BATAL' ? 'Bon ini sudah DIBATALKAN. ' + (d.catatan_konfirmasi || '') :
+    bayarDulu ? '' :
     keStok ? 'Cocokkan dengan foto dan barang yang datang. Sekali konfirmasi, stok bertambah dan hutang tercatat.' :
     bisaKonf ? 'Cocokkan dengan foto, perbaiki yang salah baca, lalu konfirmasi.' :
     d.ubah ? 'Perbaiki isinya, lalu simpan.' :
     d.status === 'LUNAS' ? 'Lunas' + (d.paid_at ? ' ' + tglPanjang(d.paid_at) : '') + ', ' + rp(d.total_rp) + '.' :
     OWNER() ? '' : 'Bon sudah dikonfirmasi. Pembayaran dilakukan oleh pemilik.';
-  isiBayar(bisaKonf || d.ubah ? null : d);
+  isiBayar(d.ubah || (bisaKonf && BN_TAB !== 'bayar') ? null : d);   // dari pilihan Bayar, bon yang belum dicek pun bisa langsung dibayar
   var src = foto || (d.foto_base64 ? 'data:' + d.foto_mime + ';base64,' + d.foto_base64 : '');
   if (src) { $('#bd-img').src = src; $('#bd-img').hidden = false; $('#bd-nofoto').hidden = true; }
   else { $('#bd-img').hidden = true; $('#bd-nofoto').hidden = false; }
@@ -1598,7 +1604,7 @@ function gambarBon(riwayat) {
       '<div class="meta">' + ket + '</div>' + '<div class="meta isi">' + esc([b.kategori && b.kategori !== 'BAHAN' ? KAT[b.kategori] || b.kategori : '', b.deskripsi].filter(Boolean).join(': ')) + '</div></span>' +
       '<span class="amt"><div class="money"' + (batal ? ' style="text-decoration:line-through"' : '') + '>' + (h ? rp(b.sisa_rp) : b.total_rp ? rp(b.total_rp) : 'Rp –') + '</div>' +
       (b.status === 'SEBAGIAN' ? '<div class="muted">sisa dari ' + rp(b.total_rp) + '</div>' : '') +
-      '<div class="aksi">' + (lunas || batal ? 'Lihat' : perluCek(b) ? 'Cek' : OWNER() ? 'Bayar' : 'Lihat') + ' ›</div></span></button></div>';
+      '<div class="aksi">' + (lunas || batal ? 'Lihat' : perluCek(b) && !pilih ? 'Cek' : OWNER() ? 'Bayar' : 'Lihat') + ' ›</div></span></button></div>';
   }).join('');
 }
 $('#bn-tabs').onclick = function (e) {
