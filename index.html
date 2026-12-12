@@ -1321,7 +1321,7 @@ function barisHtml(l) {
   l = l || {};
   var n = ++LN_NO, isi = function (kls, label, nilai, lain) { return '<div><label for="ln' + n + kls + '">' + label + '</label><input id="ln' + n + kls + '" class="' + kls + '"' + (lain || '') + ' value="' + esc(nilai) + '"></div>'; };
   var stok = !pakaiStok() ? '' : '<div class="ln-stok"></div><div class="ln-edit" hidden><div><label for="ln' + n + 'item">Barang di stok</label><select id="ln' + n + 'item" class="ln-item">' +
-    '<option value="">Pilih barang stok</option><option value="ABAIKAN"' + (l.item_id === 'ABAIKAN' ? ' selected' : '') + '>Bukan barang stok</option>' +
+    '<option value="">Tidak masuk stok</option><option value="ABAIKAN"' + (l.item_id === 'ABAIKAN' ? ' selected' : '') + '>Bukan barang stok</option>' +
     BD.items_stok.map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === l.item_id ? ' selected' : '') + '>' + esc(i.nama) + ' (' + esc(i.satuan) + ')</option>'; }).join('') + '</select></div>' +
     isi('ln-isi', 'Isi per satuan', l.isi != null ? l.isi : '', ' inputmode="decimal"') + isi('ln-tgl', 'Kedaluwarsa / roasting', '', ' type="date"') + '</div>';
   return '<div class="ln" data-cocok="' + esc(l.cocok || '') + '"><div class="ln-isi-utama">' + isi('ln-nama', 'Nama barang', l.nama || '') +
@@ -1333,12 +1333,12 @@ function barisHtml(l) {
 function gambarStok(ln, buka) {
   var s = ln.querySelector('.ln-item'); if (!s) return;
   var ed = ln.querySelector('.ln-edit'), it = itemStok(s.value), q = Number(String(ln.querySelector('.ln-qty').value).replace(',', '.')), per = Number(String(ln.querySelector('.ln-isi').value).replace(',', '.'));
-  var siap = s.value === 'ABAIKAN' || !!(it && q > 0 && per > 0);
+  var siap = !s.value || s.value === 'ABAIKAN' || !!(it && q > 0 && per > 0);
   if (buka) ln.dataset.buka = '1';
   ed.hidden = siap && !ln.dataset.buka;
-  ln.classList.toggle('perlu', !s.value); ln.classList.toggle('tanpa', !it);
+  ln.classList.toggle('tanpa', !it);
   ln.querySelector('label[for="' + ln.querySelector('.ln-isi').id + '"]').textContent = 'Isi per satuan' + (it ? ' (' + it.satuan + ')' : '');
-  ln.querySelector('.ln-stok').innerHTML = (!s.value ? '<span class="err">Pilih barang stok, atau "Bukan barang stok".</span>' : s.value === 'ABAIKAN' ? '<span>Tidak masuk stok.</span>' :
+  ln.querySelector('.ln-stok').innerHTML = (!s.value || s.value === 'ABAIKAN' ? '<span>Tidak masuk stok.</span>' :
     !it ? '<span class="err">Barang ini tidak aktif di stok. Pilih yang lain.</span>' : !siap ? '<span class="err">Isi jumlah dan isi per satuan.</span>' :
     '<span>Masuk stok: <b>' + esc(it.nama) + ' +' + Math.round(q * per).toLocaleString('id-ID') + ' ' + esc(it.satuan) + '</b></span>' + (ln.dataset.cocok === 'TEBAKAN' ? '<span class="notice">tebakan, periksa</span>' : '')) +
     (ed.hidden && !s.disabled ? '<button type="button" class="btn quiet ln-ganti">Ganti</button>' : '');
@@ -1497,8 +1497,6 @@ function simpanBon(konfirmasi, lanjutBayar) {
   var d = BD, lines = bacaBaris(), sup = $('#bd-sup').value.trim(), tot = angka($('#bd-total').value);
   if (!sup) { say('#bd-msg', 'Isi nama supplier dulu.', true); $('#bd-sup').focus(); return; }
   if (konfirmasi) {
-    var perlu = document.querySelector('#bd-lines .ln.perlu');
-    if (perlu) { say('#bd-msg', 'Ada barang yang belum dipasangkan dengan stok.', true); perlu.scrollIntoView({ block: 'center' }); perlu.querySelector('.ln-item').focus({ preventScroll: true }); return; }
     if (!tot) { say('#bd-msg', 'Isi total yang tertulis di bon.', true); $('#bd-total').focus(); return; }
     var sum = lines.reduce(function (s, l) { return s + angka(l.harga_rp); }, 0);
     if (lines.length && sum && tot !== sum && !confirm('Total bon ' + rp(tot) + ', jumlah barang ' + rp(sum) + '. Beda ' + rp(Math.abs(tot - sum)) + '.\n\nYang dicatat sebagai hutang: ' + rp(tot) + '. Lanjutkan?')) return;
@@ -1525,7 +1523,7 @@ function simpanBon(konfirmasi, lanjutBayar) {
 }
 function bonSelesai(d, r, sup, lines) {
   var n = lines.filter(function (l) { return l.item_id && l.item_id !== 'ABAIKAN'; }).length;
-  var p = layarSelesai('Bon dikonfirmasi', sup + ', ' + rp(r.total_rp) + ', tercatat sebagai hutang.' + (r.ke_stok ? ' ' + n + ' barang sudah masuk stok.' : ''), d.bon_id, 'Cek bon berikutnya', perluCek);
+  var p = layarSelesai('Bon dikonfirmasi', sup + ', ' + rp(r.total_rp) + ', tercatat sebagai hutang.' + (r.ke_stok && n ? ' ' + n + ' barang sudah masuk stok.' : ''), d.bon_id, 'Cek bon berikutnya', perluCek);
   $('#bs-bayar').hidden = !OWNER(); $('#bs-bayar').onclick = function () { bukaBon(d.bon_id); };
   return p;
 }
