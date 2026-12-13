@@ -1611,8 +1611,13 @@ function gambarBon(riwayat) {
 // Urutan bon: bawaan server, paling awal diinput (created_at), atau tanggal bon paling awal. Diingat di HP.
 function urutkanBon(l) {
   var u = $('#bn-urut').value; if (!u) return l;
-  var k = u === 'input' ? function (b) { return String(b.created_at || b.tanggal_bon || ''); } : function (b) { return String(b.tanggal_bon || '') + ' ' + String(b.created_at || ''); };
-  return l.slice().sort(function (a, b) { var x = k(a), y = k(b); return x < y ? -1 : x > y ? 1 : 0; });
+  // urut_input = nomor baris di sheet Bon: baris baru selalu ditambah di bawah, jadi sama dengan urutan input.
+  var n = function (b) { return Number(b.urut_input) || 0; };
+  var t = function (b) { return String(b.tanggal_bon || ''); };
+  return l.slice().sort(function (a, b) {
+    if (u === 'tgl' && t(a) !== t(b)) return t(a) < t(b) ? -1 : 1;
+    return n(a) - n(b);
+  });
 }
 try { $('#bn-urut').value = localStorage.getItem('tc_bon_urut') || ''; } catch (e) {}
 $('#bn-urut').onchange = function () { try { localStorage.setItem('tc_bon_urut', this.value); } catch (e) {} if (BN_TAB === 'cek' || BN_TAB === 'bayar') gambarBon(); else loadBon().catch(function () {}); };
