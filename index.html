@@ -1537,7 +1537,7 @@ function layarSelesai(judul, teks, id, lanjut, saring) {
   $('#bs-teks').textContent = teks; $('#bs-bayar').hidden = true;
   $('#bs-lanjut').hidden = true; window.scrollTo(0, 0); $('#bs-teks').focus({ preventScroll: true });
   var minta = BD_MINTA;
-  return callAkun('listBon', { status: 'AKTIF' }).then(function (l) {
+  return callAkun('listBon', { status: 'AKTIF', v: 2 }).then(function (l) {
     BON_AKTIF = l;
     var sisa = l.filter(function (b) { return b.bon_id !== id && saring(b); });
     if (minta !== BD_MINTA || $('#bd-selesai').hidden || !sisa.length) return;
@@ -1578,7 +1578,7 @@ $('#bn-langsung').onchange = function () {
 function loadBon() {
   if ($('#bn-lain').open) muatLainBon();
   var riwayat = BN_TAB === 'LUNAS' || BN_TAB === 'SEMUA' ? BN_TAB : '';
-  return Promise.all([call('listBon', { status: 'AKTIF' }), riwayat ? call('listBon', { status: riwayat }) : null]).then(function (h) {
+  return Promise.all([call('listBon', { status: 'AKTIF', v: 2 }), riwayat ? call('listBon', { status: riwayat, v: 2 }) : null]).then(function (h) {
     BON_AKTIF = h[0];
     if (riwayat !== (BN_TAB === 'LUNAS' || BN_TAB === 'SEMUA' ? BN_TAB : '')) return;   // sudah pindah pilihan selagi memuat
     gambarHutang(); gambarBon(h[1]);
