@@ -167,6 +167,8 @@ label.btn{display:inline-flex;align-items:center}
 .bd-photo{margin:0;position:sticky;top:20px;align-self:start}
 .bd-photo img{display:block;width:100%;max-height:82vh;object-fit:contain;background:var(--sheet);border:1px solid var(--line);border-radius:12px;cursor:zoom-in}
 .bd-photo img.zoom{max-height:none;cursor:zoom-out}
+#bd-bukti{margin-top:18px}.bd-bukti-h{font-size:1rem;margin:0}.bd-bukti-i p{margin:10px 0 6px}
+.bd-photo:has(#bd-bukti:not([hidden])){position:static}
 @media (max-width:860px){.bd-grid{grid-template-columns:1fr}.bd-photo{position:static}.bd-photo img{max-height:34vh}}
 .ln{padding:12px 0;border-top:1px solid var(--line)}
 .ln:first-child{border-top:0}
@@ -457,6 +459,7 @@ img,video,canvas,svg{max-width:100%}
       <figure class="bd-photo">
         <img id="bd-img" alt="Foto bon" title="Klik untuk memperbesar">
         <figcaption class="muted" id="bd-nofoto" hidden>Foto tidak bisa ditampilkan di sini.</figcaption>
+        <div id="bd-bukti" hidden></div>
       </figure>
       <div>
         <p class="notice" id="bd-warn" hidden></p>
@@ -1423,6 +1426,13 @@ function isiDetail(d, foto) {
   if (src) { $('#bd-img').src = src; $('#bd-img').hidden = false; $('#bd-nofoto').hidden = true; }
   else { $('#bd-img').hidden = true; $('#bd-nofoto').hidden = false; }
   $('#bd-img').classList.remove('zoom');
+  var bk = d.bukti || [];
+  $('#bd-bukti').hidden = !bk.length;
+  $('#bd-bukti').innerHTML = bk.length ? '<h3 class="bd-bukti-h">Bukti transfer</h3>' + bk.map(function (p) {
+    var ket = '<p class="muted">' + esc(tglPanjang(p.tanggal_bayar)) + ' · ' + rp(p.jumlah_rp) + (p.metode ? ' · ' + esc(p.metode) : '') + '</p>';
+    if (p.base64) return '<div class="bd-bukti-i">' + ket + '<img src="data:' + esc(p.mime) + ';base64,' + p.base64 + '" alt="Bukti transfer ' + esc(tglPanjang(p.tanggal_bayar)) + '" title="Klik untuk memperbesar" onclick="this.classList.toggle(\'zoom\')"></div>';
+    return '<div class="bd-bukti-i">' + ket + (p.url ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">Buka bukti' + (/pdf/.test(p.mime) ? ' (PDF)' : '') + '</a>' : '<span class="muted">Tidak ada file bukti (dicatat dari aplikasi stok).</span>') + '</div>';
+  }).join('') : '';
   var warn = [d.peringatan || ''];
   if (bisaKonf && d.mirip && d.mirip.length) warn.push('Mungkin bon dobel: tanggal dan total sama dengan bon ' + d.mirip.map(function (m) { return m.supplier; }).join(', ') + '.');
   warn = warn.filter(String).join(' ');
