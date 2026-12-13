@@ -135,6 +135,8 @@ tr:last-child td{border-bottom:0}
 .bon-buka .aksi{font-size:14px;font-weight:600;color:var(--bean)}
 .bn-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .bn-tabs .btn{min-height:44px;padding:10px 12px}
+.bn-urut{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;color:var(--soft)}
+.bn-urut select{width:auto;min-height:40px;padding:6px 10px}
 #tab-bon .capture{margin-top:14px}
 .bn-tabs .btn[aria-pressed=true]{background:var(--bean);color:var(--bean-ink);border-color:var(--bean)}
 #bd-bayar{max-width:640px;margin:14px 0 24px}
@@ -396,6 +398,7 @@ img,video,canvas,svg{max-width:100%}
 
     <div class="block">
       <div class="bn-tabs" id="bn-tabs" role="group" aria-label="Tampilkan bon"></div>
+      <label class="bn-urut" for="bn-urut">Urutkan <select id="bn-urut"><option value="">Bawaan</option><option value="input">Paling awal diinput</option><option value="tgl">Tanggal bon paling awal</option></select></label>
       <p class="muted" id="bn-ket" style="margin:0 0 6px"></p>
       <div id="bn-list"></div>
     </div>
@@ -1588,7 +1591,7 @@ function gambarBon(riwayat) {
     return '<button type="button" class="btn quiet" data-t="' + t[0] + '" aria-pressed="' + (BN_TAB === t[0]) + '">' + t[1] + '</button>';
   }).join('');
   $('#bn-multi').hidden = true; $('#bm-msg').textContent = '';
-  var list = BON_LIST = BN_TAB === 'cek' ? cek : BN_TAB === 'bayar' ? byr : riwayat || [];
+  var list = BON_LIST = urutkanBon(BN_TAB === 'cek' ? cek : BN_TAB === 'bayar' ? byr : riwayat || []);
   var pilih = BN_TAB === 'bayar' && OWNER();
   $('#bn-ket').textContent = pilih && list.length > 1 ? 'Ketuk bon untuk membayar. Centang beberapa bon dari satu supplier untuk satu transfer.' : '';
   if (!list.length) { $('#bn-list').innerHTML = kosong({ cek: 'Semua bon sudah dicek.', bayar: 'Tidak ada bon yang perlu dibayar.' }[BN_TAB] || 'Belum ada bon di daftar ini.'); return; }
@@ -1605,6 +1608,14 @@ function gambarBon(riwayat) {
       '<div class="aksi">' + (lunas || batal ? 'Lihat' : perluCek(b) && !pilih ? 'Cek' : OWNER() ? 'Bayar' : 'Lihat') + ' ›</div></span></button></div>';
   }).join('');
 }
+// Urutan bon: bawaan server, paling awal diinput (created_at), atau tanggal bon paling awal. Diingat di HP.
+function urutkanBon(l) {
+  var u = $('#bn-urut').value; if (!u) return l;
+  var k = u === 'input' ? function (b) { return String(b.created_at || b.tanggal_bon || ''); } : function (b) { return String(b.tanggal_bon || '') + ' ' + String(b.created_at || ''); };
+  return l.slice().sort(function (a, b) { var x = k(a), y = k(b); return x < y ? -1 : x > y ? 1 : 0; });
+}
+try { $('#bn-urut').value = localStorage.getItem('tc_bon_urut') || ''; } catch (e) {}
+$('#bn-urut').onchange = function () { try { localStorage.setItem('tc_bon_urut', this.value); } catch (e) {} if (BN_TAB === 'cek' || BN_TAB === 'bayar') gambarBon(); else loadBon().catch(function () {}); };
 $('#bn-tabs').onclick = function (e) {
   var t = e.target.closest('[data-t]'); if (!t) return;
   BN_TAB = t.dataset.t;
